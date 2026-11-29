@@ -789,5 +789,6 @@
     'admin.tutorAppEdu': { 'zh-Hant': '學歷：', 'en': 'Education: ', 'yue': '學歷：' },
     'admin.tutorAppDistricts': { 'zh-Hant': '任教區域：', 'en': 'Districts: ', 'yue': '任教區域：' },
     'admin.tutorAppOnline': { 'zh-Hant': '網課：', 'en': 'Online lessons: ', 'yue': '網課：' },
+    'adminTutor.group': { 'zh-Hant': '導師管理', 'en': 'Tutors', 'yue': '導師管理' },
   });
 })();

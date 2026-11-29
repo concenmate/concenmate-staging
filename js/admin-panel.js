@@ -69,7 +69,7 @@
       else if (tab === 'level') renderAdminLevelTab();
       else if (tab === 'reports') renderAdminReportsTab();
       else if (tab === 'icons') renderAdminNavIconsTab();
-      else if (tab === 'tutors') renderAdminTutorsTab();
+      else if (tab === 'tutors' || tab === 'tutorlist') renderAdminTutorsTab();
       else if (tab === 'landing') renderAdminLandingTab();
       else if (tab === 'scoring') renderAdminScoringTab();
       else if (tab === 'roomsettings') renderAdminRoomSettingsTab(); // 已包括計分規則
@@ -1652,9 +1652,11 @@
             <span style="font-weight:700; color:${statusColor}; font-size:13px;">${statusLabel}</span>
             <span style="font-size:12px; color:#aaa;">${escapeHtml(uid)}</span>
           </div>
-          <p style="font-size:13px; margin-bottom:3px;"><b>${escapeHtml(t.displayName || '—')}</b></p>
-          <p style="font-size:13px; color:#666; margin-bottom:3px;">${escapeHtml(t.bio || '')}</p>
+          <p style="font-size:13px; margin-bottom:3px;"><b>${escapeHtml(t.displayName || '—')}</b>${t.gender ? '（' + escapeHtml(t.gender === 'male' ? window.t('reg.genderMale', '男') : window.t('reg.genderFemale', '女')) + '）' : ''}</p>
+          ${t.school ? `<p style="font-size:13px; margin-bottom:3px;"><b>${window.t('admin.tutorAppEdu', '學歷：')}</b>${escapeHtml(t.school)}（${escapeHtml(t.major || '—')}，${escapeHtml(t.eduStatus === 'graduated' ? window.t('reg.eduGraduated', '已畢業') : window.t('reg.eduStudying', '就讀中'))}）</p>` : ''}
+          ${t.bio ? `<p style="font-size:13px; color:#666; margin-bottom:3px;">${escapeHtml(t.bio)}</p>` : ''}
           <p style="font-size:13px; margin-bottom:3px;">${subjectsHtml}</p>
+          ${t.school ? `<p style="font-size:13px; margin-bottom:3px;"><b>${window.t('admin.tutorAppDistricts', '任教區域：')}</b>${escapeHtml((t.districts || []).map(d => window.translateDistrictName ? window.translateDistrictName(d) : d).join('、') || '—')}　<b>${window.t('admin.tutorAppOnline', '網課：')}</b>${t.teachOnline ? window.t('reg.onlineYes', '會') : window.t('reg.onlineNo', '不會')}</p>` : ''}
           <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
             ${status === 'active'
               ? `<button class="btn btn-red" style="font-size:13px; padding:4px 9px;" onclick="window.adminSuspendTutor('${uid}')">${window.t('admin.s325', '停權')}</button>`
@@ -1664,8 +1666,10 @@
       `;
     }
 
+    // v1.254.0：「導師申請」同「導師名單」分開兩個分頁（同屬「導師管理」類別）
     function renderAdminTutorsListUI() {
       const container = document.getElementById('admin-tab-tutors');
+      const listContainer = document.getElementById('admin-tab-tutorlist');
       if (!container) return;
 
       const pendingApps = adminTutorApps.filter(d => (d.data().status || 'pending') === 'pending');
@@ -1681,11 +1685,13 @@
 
       const historyHtml = otherApps.length ? otherApps.map(buildAdminTutorAppCardHtml).join('') : '';
 
+      if (listContainer) listContainer.innerHTML = `
+        <h4 style="font-size:14px; font-weight:bold; color:var(--brand-800); margin:4px 0 8px;">${window.t('admin.s330', '導師名單')}（${adminTutorsList.length}）</h4>
+        ${tutorsHtml}
+      `;
       container.innerHTML = `
         <h4 style="font-size:14px; font-weight:bold; color:var(--brand-800); margin:4px 0 8px;">${window.t('admin.s329', '待審批申請')}</h4>
         ${pendingHtml}
-        <h4 style="font-size:14px; font-weight:bold; color:var(--brand-800); margin:18px 0 8px;">${window.t('admin.s330', '導師名單')}</h4>
-        ${tutorsHtml}
         ${historyHtml ? `<h4 style="font-size:14px; font-weight:bold; color:var(--brand-800); margin:18px 0 8px;">${window.t('admin.s328', '申請歷史（已批准／已駁回）')}</h4>${historyHtml}` : ''}
       `;
     }
@@ -1694,6 +1700,8 @@
       const container = document.getElementById('admin-tab-tutors');
       if (!container || !window.db || !window.fs) return;
       container.innerHTML = ('<p style="text-align:center; color:#999; padding:20px;">' + window.t('admin.s331', '載入中導師申請...') + '</p>');
+      const listEl = document.getElementById('admin-tab-tutorlist');
+      if (listEl) listEl.innerHTML = ('<p style="text-align:center; color:#999; padding:20px;">' + window.t('admin.s331', '載入中導師申請...') + '</p>');
 
       if (adminTutorAppsUnsubscribe) adminTutorAppsUnsubscribe();
       if (adminTutorsListUnsubscribe) adminTutorsListUnsubscribe();

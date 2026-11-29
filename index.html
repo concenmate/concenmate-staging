@@ -6,7 +6,7 @@
        打開檔案唔使拉就見到，方便快速核對版本）
        ======================================== -->
   <script>
-    window.APP_VERSION = "v1.253.4"; // 每次推送 GitHub 前，喺呢度改版號
+    window.APP_VERSION = "v1.254.0"; // 每次推送 GitHub 前，喺呢度改版號
   </script>
 
   <!-- v1.227.8：全站確認／輸入視窗，取代瀏覽器原生 confirm()／prompt()，外觀同資訊卡一致。
@@ -4864,14 +4864,14 @@
   })();
   </script>
 
-  <script src="js/i18n.js?v=1.253.4"></script>
+  <script src="js/i18n.js?v=1.254.0"></script>
 
-  <script src="js/app-features.js?v=1.253.4"></script>
+  <script src="js/app-features.js?v=1.254.0"></script>
 
-  <script type="module" src="js/app-core.js?v=1.253.4"></script>
+  <script type="module" src="js/app-core.js?v=1.254.0"></script>
 
-  <script src="js/room-video.js?v=1.253.4"></script>
-  <script src="js/stream.js?v=1.253.4"></script>
+  <script src="js/room-video.js?v=1.254.0"></script>
+  <script src="js/stream.js?v=1.254.0"></script>
   <!-- 房主退出房間選擇彈窗 -->
   <div class="modal-backdrop" id="modal-host-leave" style="display:none;">
     <div class="modal-box" style="text-align:center;">
@@ -5052,10 +5052,17 @@
         <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
           <button data-i18n="html.s32" class="btn btn-outline admin-tab-btn" data-tab="users" onclick="switchAdminTab('users')">用戶管理</button>
           <button class="btn btn-outline admin-tab-btn" data-tab="reports" onclick="switchAdminTab('reports')"><span data-i18n="html.s33">舉報處理</span> <span id="admin-reports-badge" style="display:none; background:#C0524A; color:#fff; border-radius:99px; font-size:13px; padding:1px 6px; margin-left:3px;">0</span></button>
-          <button class="btn btn-outline admin-tab-btn" data-tab="tutors" onclick="switchAdminTab('tutors')"><span data-i18n="html.s34">導師申請</span> <span id="admin-tutors-badge" style="display:none; background:#C0524A; color:#fff; border-radius:99px; font-size:13px; padding:1px 6px; margin-left:3px;">0</span></button>
           <button class="btn btn-outline admin-tab-btn" data-tab="schooldomains" onclick="switchAdminTab('schooldomains')"><span data-i18n="html.s35">學校電郵審批</span> <span id="admin-schooldomains-badge" style="display:none; background:#C0524A; color:#fff; border-radius:99px; font-size:13px; padding:1px 6px; margin-left:3px;">0</span></button>
           <button data-i18n="html.s36" class="btn btn-outline admin-tab-btn" data-tab="rooms" onclick="switchAdminTab('rooms')">溫習室監察</button>
           <button data-i18n="html.s37" class="btn btn-outline admin-tab-btn" data-tab="qa" onclick="switchAdminTab('qa')">疑難解答區管理</button>
+        </div>
+        </div>
+        <!-- v1.254.0：導師管理（由日常營運分拆出嚟） -->
+        <div id="admin-tab-group-tutors">
+        <p data-i18n="adminTutor.group" class="admin-tab-group-label" style="font-size:12px; font-weight:bold; color:#999; margin:0 0 6px;">導師管理</p>
+        <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+          <button class="btn btn-outline admin-tab-btn" data-tab="tutors" onclick="switchAdminTab('tutors')"><span data-i18n="html.s34">導師申請</span> <span id="admin-tutors-badge" style="display:none; background:#C0524A; color:#fff; border-radius:99px; font-size:13px; padding:1px 6px; margin-left:3px;">0</span></button>
+          <button data-i18n="admin.s330" class="btn btn-outline admin-tab-btn" data-tab="tutorlist" onclick="switchAdminTab('tutorlist')">導師名單</button>
         </div>
         </div>
         <div id="admin-tab-group-settings">
@@ -5111,6 +5118,7 @@
       <div id="admin-tab-reports" class="admin-tab-panel" style="display:none;"></div>
       <div id="admin-tab-icons" class="admin-tab-panel" style="display:none;"></div>
       <div id="admin-tab-tutors" class="admin-tab-panel" style="display:none;"></div>
+      <div id="admin-tab-tutorlist" class="admin-tab-panel" style="display:none;"></div>
       <div id="admin-tab-landing" class="admin-tab-panel" style="display:none;"></div>
       <div id="admin-tab-scoring" class="admin-tab-panel" style="display:none;"></div>
       <div id="admin-tab-roomsettings" class="admin-tab-panel" style="display:none;"></div>
@@ -5142,7 +5150,7 @@
   </div>
 
   <!-- v1.244.0：管理後台（admin-panel.js）改為管理員先載入，見 site-config.js -->
-  <script src="js/site-config.js?v=1.253.4"></script>
+  <script src="js/site-config.js?v=1.254.0"></script>
   <!-- pdf.js：導師教材嘅 PDF 預覽（整份文件／學生視角）同教材卡嘅第一頁
        縮圖，都用呢個 library 自己畫落 <canvas>，唔再靠瀏覽器內建嘅PDF
        viewer（手機Safari個內建viewer塞喺iframe度揭唔到第二頁）。淨係
@@ -5169,7 +5177,7 @@
       return window._pdfJsLoading;
     };
   </script>
-  <script src="js/tutor-panel.js?v=1.253.4"></script>
+  <script src="js/tutor-panel.js?v=1.254.0"></script>
 
 </body>
 </html>
