@@ -51,7 +51,8 @@ window.applyRoleBasedSidebar = function() {
   // 學生登入時就會因為呢個 reset 而累到呢幾個元素唔見咗。所以呢度淨係
   // 喺導師嗰陣主動隱藏，唔係導師就乜都唔做，原封不動保留
   // updateUserAuthUI() 已經設好嘅顯示狀態。
-  ['header-user-stats', 'global-status-bar', 'otter-pet-card', 'home-goal-card', 'study-calendar-card', 'home-stat-hours-pill', 'home-stat-pts-pill'].forEach((id) => {
+  // v1.257.2：導師都顯示頂部藍色狀態列（今日目標、等級）
+  ['header-user-stats', 'otter-pet-card', 'home-goal-card', 'study-calendar-card', 'home-stat-hours-pill', 'home-stat-pts-pill'].forEach((id) => {
     const el = document.getElementById(id);
     if (el && isTutorPath) el.style.display = 'none';
   });
@@ -236,7 +237,7 @@ window.applyRoleBasedSidebar = function() {
       if (metaEl) {
         // v1.257.0：導師自願公開的聯絡方式＋安全提示
         metaEl.innerHTML = tutorMetaHtml(t) + (t.instagramVerified === true ? `
-          <div style="margin-top:6px;"><span style="display:inline-block; font-size:12px; padding:2px 10px; border-radius:99px; background:var(--brand-100); color:var(--brand-800);">${window.t('tutorview.igVerifiedBadge', '✓ 已核實導師身份')}</span></div>` : '') + (t.publicContact ? `
+          <div style="margin-top:6px;"><span style="display:inline-block; font-size:12px; padding:2px 10px; border-radius:99px; background:var(--brand-100); color:var(--brand-800);">${window.t('tutorview.igVerifiedBadge', '✓ 已核實導師身份')}</span>${t.publicInstagram ? ` <a href="https://www.instagram.com/${encodeURIComponent(t.publicInstagram)}/" target="_blank" rel="noopener" style="font-size:13px; margin-left:6px;">Instagram：@${escapeHtmlLocal(t.publicInstagram)}</a>` : ''}</div>` : '') + (t.publicContact ? `
           <div style="margin-top:10px; background:#F5F7F8; border-radius:10px; padding:10px 12px; text-align:left;">
             <div style="font-size:13px; font-weight:bold; color:var(--brand-800);">${window.t('tutorview.phoneTitle', '聯絡電話')}</div>
             <div style="font-size:14px; color:#333; margin-top:2px; word-break:break-all;">${escapeHtmlLocal(t.publicContact)}</div>
@@ -461,7 +462,11 @@ window.applyRoleBasedSidebar = function() {
             <span style="font-weight:normal; font-size:12px; margin-left:6px; padding:1px 8px; border-radius:99px; ${igVerified ? 'background:var(--brand-100); color:var(--brand-700);' : 'background:#FBEAEA; color:#8a2f2f;'}">${igVerified ? window.t('tutorProf.igVerified', '已核實') : window.t('tutorProf.igPending', '待核實')}</span>
           </label>
           <input type="text" id="tp-ig" class="input-field" maxlength="31" autocapitalize="none" autocorrect="off" spellcheck="false" value="${escapeHtmlLocal(app.instagram || '')}">
-          <p style="font-size:12px; color:#6B7894; margin-top:4px;">${window.t('tutorProf.igHint', '更改 Instagram ID 後需要重新核實，核實前不會影響你的導師身份。Instagram ID 不會公開。')}</p>
+          <p style="font-size:12px; color:#6B7894; margin-top:4px;">${window.t('tutorProf.igHint2', '更改 Instagram ID 後需要重新核實，核實前不會影響你的導師身份。')}</p>
+          <label style="display:flex; align-items:flex-start; gap:8px; margin-top:8px; font-size:13px; color:#444; cursor:pointer;">
+            <input type="checkbox" id="tp-show-ig" ${t.showInstagram === true ? 'checked' : ''} style="width:16px; height:16px; margin-top:2px;">
+            <span>${window.t('tutorProf.showIg', '在導師頁公開我的 Instagram ID（核實後才會顯示）')}</span>
+          </label>
         </div>
         <div>
           <label ${L}>${window.t('tutorProf.phoneLabel', '公開聯絡電話（可留空）')}</label>
@@ -585,7 +590,7 @@ window.applyRoleBasedSidebar = function() {
     const btn = document.getElementById('tp-save-btn');
     if (btn) btn.disabled = true;
     try {
-      const res = await window.callCloudFunction('updateTutorProfile', { displayName, bio: val('tp-bio').trim(), subjects, districts, teachOnline, instagram, publicContact: phone });
+      const res = await window.callCloudFunction('updateTutorProfile', { displayName, bio: val('tp-bio').trim(), subjects, districts, teachOnline, instagram, publicContact: phone, showInstagram: !!(document.getElementById('tp-show-ig') && document.getElementById('tp-show-ig').checked) });
       window.showToast(res && res.instagramChanged
         ? window.t('tutorProf.savedIgChanged', '已儲存。我們會經 Instagram 重新核實你的新帳戶。')
         : window.t('tutorProf.saved', '已儲存導師檔案'), '');

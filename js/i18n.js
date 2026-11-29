@@ -2008,6 +2008,8 @@
     'tutorProf.phoneHint': { 'zh-Hant': '會顯示在你的導師頁，學生可以直接致電或 WhatsApp 聯絡你。請只填寫你願意公開的號碼。', 'en': 'Shown on your tutor page so students can call or WhatsApp you. Only enter a number you are happy to make public.', 'yue': '會喺你嘅導師頁顯示，學生可以直接打電話或者 WhatsApp 你。請只填你願意公開嘅號碼。' },
     'tutorProf.badPhone': { 'zh-Hant': '請輸入正確的電話號碼（最少 8 位數字）', 'en': 'Please enter a valid phone number (at least 8 digits)', 'yue': '請輸入正確嘅電話號碼（最少 8 位數字）' },
     'srv.e145': { 'zh-Hant': '請輸入正確的電話號碼', 'en': 'Please enter a valid phone number', 'yue': '請輸入正確嘅電話號碼' },
+    'tutorProf.igHint2': { 'zh-Hant': '更改 Instagram ID 後需要重新核實，核實前不會影響你的導師身份。', 'en': 'If you change your Instagram ID it will need to be verified again; this does not affect your tutor status.', 'yue': '改咗 Instagram ID 就要重新核實，核實前唔會影響你嘅導師身份。' },
+    'tutorProf.showIg': { 'zh-Hant': '在導師頁公開我的 Instagram ID（核實後才會顯示）', 'en': 'Show my Instagram ID on my tutor page (shown only after verification)', 'yue': '喺導師頁公開我嘅 Instagram ID（核實之後先會顯示）' },
     'reg.idTutor': { 'zh-Hant': '導師', 'en': 'Tutor', 'yue': '導師' },
     'reg.idTutorHint': { 'zh-Hant': '需要管理員審批', 'en': 'Needs admin approval', 'yue': '要管理員審批' },
     'reg.step3Title': { 'zh-Hant': '基本資料', 'en': 'Basic information', 'yue': '基本資料' },

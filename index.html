@@ -6,7 +6,7 @@
        打開檔案唔使拉就見到，方便快速核對版本）
        ======================================== -->
   <script>
-    window.APP_VERSION = "v1.257.1"; // 每次推送 GitHub 前，喺呢度改版號
+    window.APP_VERSION = "v1.257.2"; // 每次推送 GitHub 前，喺呢度改版號
   </script>
 
   <!-- v1.227.8：全站確認／輸入視窗，取代瀏覽器原生 confirm()／prompt()，外觀同資訊卡一致。
@@ -3750,7 +3750,7 @@
         <p style="font-weight:bold; margin-top:14px;">第五條　向其他使用者公開之資料</p>
         <p>為提供社交功能，下列資料會向本服務之其他使用者公開：閣下之顯示名稱、公開 ID、頭像、年級、喜愛及不喜愛之科目、累積溫習時數、經驗值、等級、帳戶類型，以及粉絲及追蹤人數。閣下之學校於個人檔案中只向閣下之好友顯示；惟如閣下已填寫學校，閣下之顯示名稱、頭像、年級及溫習時數會出現於所屬學校及地區之溫習排行榜，因此其他使用者可從排行榜得知閣下所屬之學校及地區。閣下之溫習相片預設只向閣下本人及閣下之好友顯示；如閣下於「我的帳戶」中將溫習相片設定為公開，則所有已登入之使用者均可查看。閣下於疑難解答區發佈之提問、回答及所附相片，會向所有已登入之使用者公開。</p>
         <p>閣下之登入識別碼、電郵地址、聯絡電郵、出生年月及學校電郵不會向其他使用者公開。</p>
-        <p>關於導師之公開資料：導師申請獲批准後，導師之稱呼、性別、就讀或畢業院校、主修學科、任教學科、任教區域、會否教授網課，以及導師自願提供的公開聯絡方式，可能於本服務內向其他已登入之使用者顯示。補習安排及收費由導師與學生自行商討，本公司並不參與。導師之 Instagram 帳戶名稱及出生年月只供本公司核實身份之用，不會公開。</p>
+        <p>關於導師之公開資料：導師申請獲批准後，導師之稱呼、性別、就讀或畢業院校、主修學科、任教學科、任教區域、會否教授網課，以及導師自願提供的公開聯絡方式，可能於本服務內向其他已登入之使用者顯示。補習安排及收費由導師與學生自行商討，本公司並不參與。導師之出生年月不會公開；導師之 Instagram 帳戶名稱只供本公司核實身份之用，除非導師選擇在導師頁公開，並已經本公司核實，方會向其他已登入之使用者顯示。</p>
         <p>關於直播之公開資料：直播期間，直播主之顯示名稱、直播標題、科目及鏡頭畫面，會向所有已登入本服務之使用者公開；觀眾於直播發表之留言及其顯示名稱，會向該直播之所有觀眾公開。</p>
         <p style="font-weight:bold; margin-top:14px;">第六條　資料儲存地點及保安措施</p>
         <p>閣下之個人資料儲存於 Google Firebase（包括 Firestore 資料庫及 Cloud Storage 儲存空間），該等服務由 Google Cloud Platform 提供。資料於傳輸過程中，均以超文本傳輸安全協定（HTTPS/TLS）加密。本公司並已採取下列保安措施：<br>（一）Firebase App Check（結合 reCAPTCHA Enterprise），用以識別及阻截非經正常途徑發出之存取請求；<br>（二）資料庫及儲存空間存取規則，訂明使用者僅可存取屬於自己或獲准查看之資料，唯獲授權之管理員方可存取管理功能；<br>（三）單次資料變更幅度限制，就學習進度等敏感數值之單次變更設有上限，以防止篡改；<br>（四）重設密碼及登入等功能設有次數限制，以防止濫用；<br>（五）資料庫每日自動備份，備份資料保留七日，以便於發生故障時還原資料。</p>
@@ -4900,14 +4900,14 @@
   })();
   </script>
 
-  <script src="js/i18n.js?v=1.257.1"></script>
+  <script src="js/i18n.js?v=1.257.2"></script>
 
-  <script src="js/app-features.js?v=1.257.1"></script>
+  <script src="js/app-features.js?v=1.257.2"></script>
 
-  <script type="module" src="js/app-core.js?v=1.257.1"></script>
+  <script type="module" src="js/app-core.js?v=1.257.2"></script>
 
-  <script src="js/room-video.js?v=1.257.1"></script>
-  <script src="js/stream.js?v=1.257.1"></script>
+  <script src="js/room-video.js?v=1.257.2"></script>
+  <script src="js/stream.js?v=1.257.2"></script>
   <!-- 房主退出房間選擇彈窗 -->
   <div class="modal-backdrop" id="modal-host-leave" style="display:none;">
     <div class="modal-box" style="text-align:center;">
@@ -5186,7 +5186,7 @@
   </div>
 
   <!-- v1.244.0：管理後台（admin-panel.js）改為管理員先載入，見 site-config.js -->
-  <script src="js/site-config.js?v=1.257.1"></script>
+  <script src="js/site-config.js?v=1.257.2"></script>
   <!-- pdf.js：導師教材嘅 PDF 預覽（整份文件／學生視角）同教材卡嘅第一頁
        縮圖，都用呢個 library 自己畫落 <canvas>，唔再靠瀏覽器內建嘅PDF
        viewer（手機Safari個內建viewer塞喺iframe度揭唔到第二頁）。淨係
@@ -5213,7 +5213,7 @@
       return window._pdfJsLoading;
     };
   </script>
-  <script src="js/tutor-panel.js?v=1.257.1"></script>
+  <script src="js/tutor-panel.js?v=1.257.2"></script>
 
 </body>
 </html>
