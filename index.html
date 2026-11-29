@@ -6,7 +6,7 @@
        打開檔案唔使拉就見到，方便快速核對版本）
        ======================================== -->
   <script>
-    window.APP_VERSION = "v1.255.0"; // 每次推送 GitHub 前，喺呢度改版號
+    window.APP_VERSION = "v1.256.0"; // 每次推送 GitHub 前，喺呢度改版號
   </script>
 
   <!-- v1.227.8：全站確認／輸入視窗，取代瀏覽器原生 confirm()／prompt()，外觀同資訊卡一致。
@@ -2237,6 +2237,9 @@
             </div>
           </div>
 
+          <!-- v1.256.0：導師主頁總覽（審批狀態、教材、待辦事項），由 tutor-panel.js 的 renderTutorHomeOverview() 產生 -->
+          <div class="card" id="tutor-home-overview" style="display:none; margin-top:14px;"></div>
+
           <!-- 自訂我的水獺彈出視窗：撳主頁「🦦 我的水獺」卡右上角嗰粒 ✏️
                就會開，入面可以（1）改名——新名要通過長度限制同基本粗口
                關鍵字名單檢查先儲得到（見 JS 嘅 containsBadWord），唔通
@@ -3347,14 +3350,17 @@
         <section id="tab-tutor-view" class="tab-content">
 
           <div style="margin-bottom:10px;">
-            <button class="btn btn-outline" type="button" style="width:100%; justify-content:center; font-size:13px;" onclick="switchTab('vip')" data-i18n="tutorview.backButton">← 返回教材中心</button>
+            <button class="btn btn-outline" id="tutorview-back-btn" type="button" style="width:100%; justify-content:center; font-size:13px;" onclick="switchTab('vip')" data-i18n="tutorview.backButton">← 返回教材中心</button>
           </div>
+          <!-- v1.256.0：導師預覽自己的公開頁時顯示 -->
+          <div id="tutorview-preview-note" style="display:none; background:var(--brand-100); color:var(--brand-800); border-radius:10px; padding:8px 12px; font-size:13px; margin-bottom:10px; text-align:center;" data-i18n="tutorview.previewNote">這是學生看到的導師頁面預覽</div>
 
           <div class="card" style="text-align:center;">
             <div class="avatar-circle" style="margin:0 auto 10px; width:64px; height:64px; font-size:26px; background:var(--brand-500); border-color:var(--brand-200);" id="tutorview-avatar"></div>
             <h3 style="font-size:18px; font-weight:bold; color:var(--brand-800);" id="tutorview-name" data-i18n="tutorview.defaultName">導師</h3>
             <p style="font-size:13px; color:#888; margin-top:4px; white-space:pre-line;" id="tutorview-bio"></p>
             <div id="tutorview-subjects" style="display:flex; flex-wrap:wrap; gap:4px; justify-content:center; margin-top:8px;"></div>
+            <div id="tutorview-meta" style="font-size:13px; color:#555; margin-top:8px; line-height:1.7;"></div>
             <div style="margin-top:10px; font-size:13px; color:#555; cursor:pointer;" onclick="openFollowListModal(window.getCurrentTutorViewUid && window.getCurrentTutorViewUid(), 'followers')">
               <strong id="tutorview-follower-count" style="font-size:15px; color:var(--brand-800);">0</strong> <span data-i18n="tutorview.followers">粉絲</span>
             </div>
@@ -4889,14 +4895,14 @@
   })();
   </script>
 
-  <script src="js/i18n.js?v=1.255.0"></script>
+  <script src="js/i18n.js?v=1.256.0"></script>
 
-  <script src="js/app-features.js?v=1.255.0"></script>
+  <script src="js/app-features.js?v=1.256.0"></script>
 
-  <script type="module" src="js/app-core.js?v=1.255.0"></script>
+  <script type="module" src="js/app-core.js?v=1.256.0"></script>
 
-  <script src="js/room-video.js?v=1.255.0"></script>
-  <script src="js/stream.js?v=1.255.0"></script>
+  <script src="js/room-video.js?v=1.256.0"></script>
+  <script src="js/stream.js?v=1.256.0"></script>
   <!-- 房主退出房間選擇彈窗 -->
   <div class="modal-backdrop" id="modal-host-leave" style="display:none;">
     <div class="modal-box" style="text-align:center;">
@@ -5175,7 +5181,7 @@
   </div>
 
   <!-- v1.244.0：管理後台（admin-panel.js）改為管理員先載入，見 site-config.js -->
-  <script src="js/site-config.js?v=1.255.0"></script>
+  <script src="js/site-config.js?v=1.256.0"></script>
   <!-- pdf.js：導師教材嘅 PDF 預覽（整份文件／學生視角）同教材卡嘅第一頁
        縮圖，都用呢個 library 自己畫落 <canvas>，唔再靠瀏覽器內建嘅PDF
        viewer（手機Safari個內建viewer塞喺iframe度揭唔到第二頁）。淨係
@@ -5202,7 +5208,7 @@
       return window._pdfJsLoading;
     };
   </script>
-  <script src="js/tutor-panel.js?v=1.255.0"></script>
+  <script src="js/tutor-panel.js?v=1.256.0"></script>
 
 </body>
 </html>
