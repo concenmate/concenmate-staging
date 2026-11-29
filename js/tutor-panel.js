@@ -203,6 +203,8 @@ window.applyRoleBasedSidebar = function() {
     if (previewNote) previewNote.style.display = isSelfPreview ? '' : 'none';
     const metaEl = document.getElementById('tutorview-meta');
     if (metaEl) metaEl.innerHTML = '';
+    // v1.257.1：預先喺背景載入 PDF 顯示元件，撳「預覽」時唔使再等
+    if (typeof window.ensurePdfJs === 'function') window.ensurePdfJs().catch(() => {});
 
     if (!window.db || !window.fs) return;
     try {
@@ -233,9 +235,10 @@ window.applyRoleBasedSidebar = function() {
       }
       if (metaEl) {
         // v1.257.0：導師自願公開的聯絡方式＋安全提示
-        metaEl.innerHTML = tutorMetaHtml(t) + (t.publicContact ? `
+        metaEl.innerHTML = tutorMetaHtml(t) + (t.instagramVerified === true ? `
+          <div style="margin-top:6px;"><span style="display:inline-block; font-size:12px; padding:2px 10px; border-radius:99px; background:var(--brand-100); color:var(--brand-800);">${window.t('tutorview.igVerifiedBadge', '✓ 已核實導師身份')}</span></div>` : '') + (t.publicContact ? `
           <div style="margin-top:10px; background:#F5F7F8; border-radius:10px; padding:10px 12px; text-align:left;">
-            <div style="font-size:13px; font-weight:bold; color:var(--brand-800);">${window.t('tutorview.contactTitle', '聯絡導師')}</div>
+            <div style="font-size:13px; font-weight:bold; color:var(--brand-800);">${window.t('tutorview.phoneTitle', '聯絡電話')}</div>
             <div style="font-size:14px; color:#333; margin-top:2px; word-break:break-all;">${escapeHtmlLocal(t.publicContact)}</div>
             <div style="font-size:12px; color:#8A90A0; margin-top:6px; line-height:1.6;">${window.t('tutorview.contactSafety', '未滿 18 歲的同學，請在家長或監護人同意下聯絡導師。補習安排及收費由導師與學生自行商討，書伴不參與。')}</div>
           </div>` : '');
@@ -461,9 +464,9 @@ window.applyRoleBasedSidebar = function() {
           <p style="font-size:12px; color:#6B7894; margin-top:4px;">${window.t('tutorProf.igHint', '更改 Instagram ID 後需要重新核實，核實前不會影響你的導師身份。Instagram ID 不會公開。')}</p>
         </div>
         <div>
-          <label ${L}>${window.t('tutorProf.contactLabel', '公開聯絡方式（可留空）')}</label>
-          <input type="text" id="tp-contact" class="input-field" maxlength="80" value="${escapeHtmlLocal(t.publicContact || '')}" placeholder="${escapeHtmlLocal(window.t('tutorProf.contactPlaceholder', '例如：WhatsApp 6123 4567／補習社電話'))}">
-          <p style="font-size:12px; color:#6B7894; margin-top:4px;">${window.t('tutorProf.contactHint', '會顯示在你的導師頁，學生可以直接聯絡你。請只填寫你願意公開的聯絡方式。')}</p>
+          <label ${L}>${window.t('tutorProf.phoneLabel', '公開聯絡電話（可留空）')}</label>
+          <input type="tel" id="tp-contact" class="input-field" inputmode="tel" maxlength="16" value="${escapeHtmlLocal(t.publicContact || '')}" placeholder="${escapeHtmlLocal(window.t('tutorProf.phonePlaceholder', '例如：61234567'))}" oninput="this.value=this.value.replace(/[^0-9+ ]/g,'').slice(0,16)">
+          <p style="font-size:12px; color:#6B7894; margin-top:4px;">${window.t('tutorProf.phoneHint', '會顯示在你的導師頁，學生可以直接致電或 WhatsApp 聯絡你。請只填寫你願意公開的號碼。')}</p>
         </div>
         <div style="background:#F5F7F8; border-radius:10px; padding:10px 12px; font-size:13px; color:#555; line-height:1.8;">
           <div><b>${window.t('admin.tutorAppGender', '性別：')}</b>${genderText}</div>
@@ -576,11 +579,13 @@ window.applyRoleBasedSidebar = function() {
     const teachOnline = val('tp-online') === 'yes';
     if (districts.length === 0 && !teachOnline) { window.showToast(window.t('reg.needTutorDistrict', '請至少選擇一個任教區域'), '⚠️'); return; }
     const instagram = val('tp-ig').trim().replace(/^@/, '');
+    const phone = val('tp-contact').trim();
+    if (phone && !/^\+?[0-9 ]{8,15}$/.test(phone)) { window.showToast(window.t('tutorProf.badPhone', '請輸入正確的電話號碼（最少 8 位數字）'), '⚠️'); return; }
     if (!/^[A-Za-z0-9._]{3,30}$/.test(instagram)) { window.showToast(window.t('reg.needTutorIg3', '請填寫正確的 Instagram ID（最少 3 個字元，只可包含英文字母、數字、句號及底線）'), '⚠️'); return; }
     const btn = document.getElementById('tp-save-btn');
     if (btn) btn.disabled = true;
     try {
-      const res = await window.callCloudFunction('updateTutorProfile', { displayName, bio: val('tp-bio').trim(), subjects, districts, teachOnline, instagram, publicContact: val('tp-contact').trim() });
+      const res = await window.callCloudFunction('updateTutorProfile', { displayName, bio: val('tp-bio').trim(), subjects, districts, teachOnline, instagram, publicContact: phone });
       window.showToast(res && res.instagramChanged
         ? window.t('tutorProf.savedIgChanged', '已儲存。我們會經 Instagram 重新核實你的新帳戶。')
         : window.t('tutorProf.saved', '已儲存導師檔案'), '');
@@ -1091,9 +1096,16 @@ window.applyRoleBasedSidebar = function() {
 
   // v1.256.1：經 Firebase SDK 直接讀取檔案內容（每次都按 storage.rules 檢查權限），
   // 唔再產生可以轉發俾其他人嘅永久下載連結
+  // v1.257.1：已下載的檔案暫存喺記憶體（每份最多一次下載），再開即時顯示
+  const pdfBytesCache = {};
   async function loadPdfDocFromStorage(storagePath) {
-    const bytes = await window.storageApi.getBytes(window.storageApi.ref(window.storage, storagePath));
-    return window.pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise;
+    if (!pdfBytesCache[storagePath]) {
+      pdfBytesCache[storagePath] = window.storageApi.getBytes(window.storageApi.ref(window.storage, storagePath))
+        .catch((e) => { delete pdfBytesCache[storagePath]; throw e; });
+    }
+    const bytes = await pdfBytesCache[storagePath];
+    // pdf.js 會接管傳入嘅 buffer，所以每次俾一份複本
+    return window.pdfjsLib.getDocument({ data: new Uint8Array(bytes).slice() }).promise;
   }
 
   async function showPdfPreviewModal(storagePath, titleText) {
@@ -1102,10 +1114,16 @@ window.applyRoleBasedSidebar = function() {
     if (typeof window.openModal === 'function') window.openModal('modal-pdf-preview');
     const label = document.getElementById('pdf-preview-page-label');
     if (label) label.innerText = window.t('qa.loading', '載入中…');
+    const loadingEl = document.getElementById('pdf-preview-loading');
+    const canvasEl = document.getElementById('pdf-preview-canvas');
+    if (canvasEl) { canvasEl.width = 0; canvasEl.height = 0; canvasEl.style.visibility = 'hidden'; }
+    if (loadingEl) loadingEl.style.display = 'flex';
     try {
       await window.ensurePdfJs();
       pdfPreviewDoc = await loadPdfDocFromStorage(storagePath);
       await renderPdfPreviewPage(1);
+      if (loadingEl) loadingEl.style.display = 'none';
+      if (canvasEl) canvasEl.style.visibility = '';
     } catch (err) {
       // ⚠️ 呢度最常見嘅失敗原因唔係檔案本身有問題，而係 Firebase Storage
       // bucket 未開放俾呢個網站嘅 origin 跨域讀取（CORS）——pdf.js 一定
@@ -1117,6 +1135,8 @@ window.applyRoleBasedSidebar = function() {
       // 純粹瀏覽器顯示 PDF，唔涉及 fetch()，唔會撞到 CORS）。
       // v1.256.1：唔再改用新分頁開啟（會露出可轉發的下載連結）
       console.error('PDF 預覽失敗:', err);
+      if (loadingEl) loadingEl.style.display = 'none';
+      if (canvasEl) canvasEl.style.visibility = '';
       window.closePdfPreviewModal();
       window.showToast(window.t('tutor.previewFailed', '暫時未能預覽檔案，請稍後再試'), '⚠️');
     }
