@@ -39,6 +39,8 @@ window.applyRoleBasedSidebar = function() {
   });
   const tutorBtn = document.getElementById('nav-btn-tutor-materials');
   if (tutorBtn) tutorBtn.style.display = isTutorPath ? '' : 'none';
+  const tutorProfileBtn = document.getElementById('nav-btn-tutor-profile');
+  if (tutorProfileBtn) tutorProfileBtn.style.display = isTutorPath ? '' : 'none';
 
   // ⚠️ 導師帳戶唔應該見到「等級／今日目標／溫習日曆／本日時數／積分」
   // 呢批學生／Admin 專用嘅統計資訊。呢度特登唔用返上面 .student-only-nav
@@ -275,6 +277,105 @@ window.applyRoleBasedSidebar = function() {
   }
 
   // ===================== 分頁入口 =====================
+  // ===================== v1.255.0：導師檔案（導師自行修改公開資料） =====================
+  window.renderTutorProfileTab = async function() {
+    const panel = document.getElementById('tutor-profile-panel');
+    if (!panel || !window.currentUser || !window.db || !window.fs) return;
+    if (window.currentUser.role !== 'tutor') {
+      panel.innerHTML = `<div style="text-align:center; padding:24px 12px;">
+        <p style="font-size:14px; color:#666;">${window.t('tutorProf.notApproved', '導師申請批准後，即可在這裡編輯導師檔案。')}</p>
+        <button class="btn btn-outline" type="button" style="margin-top:10px;" onclick="window.switchTab('tutor-materials')">${window.t('tutorProf.viewProgress', '查看申請進度')}</button>
+      </div>`;
+      return;
+    }
+    panel.innerHTML = '<p style="text-align:center; color:#999; padding:20px;">' + window.t('tutorProf.loading', '載入中…') + '</p>';
+    let t = {}, app = {};
+    try {
+      const [tSnap, aSnap] = await Promise.all([
+        window.fs.getDoc(window.fs.doc(window.db, 'tutors', window.currentUser.uid)),
+        window.fs.getDoc(window.fs.doc(window.db, 'tutorApplications', window.currentUser.uid)),
+      ]);
+      t = tSnap.exists() ? tSnap.data() : {};
+      app = aSnap.exists() ? aSnap.data() : {};
+    } catch (err) {
+      panel.innerHTML = `<p style="text-align:center; color:#c0392b; font-size:13px;">${window.t('tutorProf.loadFailed', '載入導師檔案失敗：')}${escapeHtmlLocal(err.message || err)}</p>`;
+      return;
+    }
+    const L = 'style="font-size:13px; font-weight:bold; color:#555;"';
+    const igVerified = app.instagramVerified === true;
+    const genderText = t.gender === 'male' ? window.t('reg.genderMale', '男') : (t.gender === 'female' ? window.t('reg.genderFemale', '女') : '—');
+    const eduText = t.school ? `${escapeHtmlLocal(t.school)}（${escapeHtmlLocal(t.major || '—')}，${t.eduStatus === 'graduated' ? window.t('reg.eduGraduated', '已畢業') : window.t('reg.eduStudying', '就讀中')}）` : '—';
+    panel.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:14px; max-width:560px;">
+        <div>
+          <label ${L}>${window.t('reg.tutorNameLabel', '導師稱呼 *')}</label>
+          <input type="text" id="tp-name" class="input-field" maxlength="30" value="${escapeHtmlLocal(t.displayName || '')}">
+        </div>
+        <div>
+          <label ${L}>${window.t('tutorProf.bioLabel', '自我介紹')}</label>
+          <textarea id="tp-bio" class="input-field" rows="4" maxlength="300" placeholder="${escapeHtmlLocal(window.t('tutorProf.bioPlaceholder', '簡單介紹你的教學經驗及風格（最多 300 字）'))}">${escapeHtmlLocal(t.bio || '')}</textarea>
+        </div>
+        <div>
+          <label ${L}>${window.t('reg.tutorSubjectsLabel', '任教學科 *（最多 3 項）')}</label>
+          <div id="tp-subjects-picker"></div>
+          <input type="hidden" id="tp-subjects" value="${escapeHtmlLocal((t.subjectsIntended || []).join('、'))}">
+        </div>
+        <div>
+          <label ${L}>${window.t('reg.tutorDistrictsLabel', '任教區域（可選多區）')}</label>
+          <div id="tp-districts-picker"></div>
+          <input type="hidden" id="tp-districts" value="${escapeHtmlLocal((t.districts || []).join('、'))}">
+        </div>
+        <div>
+          <label ${L}>${window.t('reg.tutorOnlineLabel', '會否教授網課 *')}</label>
+          <select id="tp-online" class="input-field">
+            <option value="yes" ${t.teachOnline ? 'selected' : ''}>${window.t('reg.onlineYes', '會')}</option>
+            <option value="no" ${t.teachOnline ? '' : 'selected'}>${window.t('reg.onlineNo', '不會')}</option>
+          </select>
+        </div>
+        <div>
+          <label ${L}>Instagram ID *
+            <span style="font-weight:normal; font-size:12px; margin-left:6px; padding:1px 8px; border-radius:99px; ${igVerified ? 'background:var(--brand-100); color:var(--brand-700);' : 'background:#FBEAEA; color:#8a2f2f;'}">${igVerified ? window.t('tutorProf.igVerified', '已核實') : window.t('tutorProf.igPending', '待核實')}</span>
+          </label>
+          <input type="text" id="tp-ig" class="input-field" maxlength="31" autocapitalize="none" autocorrect="off" spellcheck="false" value="${escapeHtmlLocal(app.instagram || '')}">
+          <p style="font-size:12px; color:#6B7894; margin-top:4px;">${window.t('tutorProf.igHint', '更改 Instagram ID 後需要重新核實，核實前不會影響你的導師身份。Instagram ID 不會公開。')}</p>
+        </div>
+        <div style="background:#F5F7F8; border-radius:10px; padding:10px 12px; font-size:13px; color:#555; line-height:1.8;">
+          <div><b>${window.t('admin.tutorAppGender', '性別：')}</b>${genderText}</div>
+          <div><b>${window.t('admin.tutorAppEdu', '學歷：')}</b>${eduText}</div>
+          <div style="font-size:12px; color:#8A90A0;">${window.t('tutorProf.fixedHint', '如需更改性別或學歷，請聯絡 support@concenmate.com')}</div>
+        </div>
+        <div><button class="btn btn-primary" type="button" id="tp-save-btn" onclick="window.saveTutorProfile()">${window.t('tutorProf.save', '儲存導師檔案')}</button></div>
+      </div>`;
+    if (typeof window.renderStudentFavSubjectChipPicker === 'function') window.renderStudentFavSubjectChipPicker('tp-subjects-picker', 'tp-subjects', 3);
+    if (typeof window.renderRegDistrictPicker === 'function') window.renderRegDistrictPicker('tp-districts-picker', 'tp-districts');
+  };
+
+  window.saveTutorProfile = async function() {
+    const val = (id) => (document.getElementById(id) ? document.getElementById(id).value : '');
+    const displayName = val('tp-name').trim();
+    if (!displayName) { window.showToast(window.t('tutorProf.needName', '請填寫導師稱呼'), '⚠️'); return; }
+    const subjects = val('tp-subjects').split('、').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+    if (subjects.length === 0) { window.showToast(window.t('core.selectAtLeastOneTeachSubject', '請至少填寫一個想教的科目'), '⚠️'); return; }
+    const districts = val('tp-districts').split('、').map((x) => x.trim()).filter(Boolean);
+    const teachOnline = val('tp-online') === 'yes';
+    if (districts.length === 0 && !teachOnline) { window.showToast(window.t('reg.needTutorDistrict', '請至少選擇一個任教區域'), '⚠️'); return; }
+    const instagram = val('tp-ig').trim().replace(/^@/, '');
+    if (!/^[A-Za-z0-9._]{3,30}$/.test(instagram)) { window.showToast(window.t('reg.needTutorIg3', '請填寫正確的 Instagram ID（最少 3 個字元，只可包含英文字母、數字、句號及底線）'), '⚠️'); return; }
+    const btn = document.getElementById('tp-save-btn');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await window.callCloudFunction('updateTutorProfile', { displayName, bio: val('tp-bio').trim(), subjects, districts, teachOnline, instagram });
+      window.showToast(res && res.instagramChanged
+        ? window.t('tutorProf.savedIgChanged', '已儲存。我們會經 Instagram 重新核實你的新帳戶。')
+        : window.t('tutorProf.saved', '已儲存導師檔案'), '');
+      window.renderTutorProfileTab();
+    } catch (err) {
+      window.showToast(window.friendlyErrorText ? window.friendlyErrorText(err) : (err.message || err), '❌');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
   window.renderTutorMaterialsTab = async function() {
     const onTutorPath = !!(window.currentUser && (window.currentUser.accountType === 'tutor' || window.currentUser.role === 'tutor'));
     if (!onTutorPath || !window.db || !window.fs) return;
@@ -309,11 +410,26 @@ window.applyRoleBasedSidebar = function() {
       }
       const app = snap.data();
       if (app.status === 'pending') {
+        // v1.255.0：審批中頁面——顯示三個步驟的進度
+        const igDone = app.instagramVerified === true;
+        const step = (done, active, title, desc) => `
+          <div style="display:flex; gap:12px; align-items:flex-start; text-align:left; padding:10px 0;">
+            <div style="flex-shrink:0; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; ${done ? 'background:var(--brand-500); color:#fff;' : (active ? 'border:2px solid var(--brand-500); color:var(--brand-600);' : 'border:2px solid #D5DAE3; color:#A0A7B5;')}">${done ? '✓' : ''}</div>
+            <div>
+              <div style="font-size:15px; font-weight:700; color:${done || active ? 'var(--brand-800)' : '#A0A7B5'};">${title}</div>
+              ${desc ? `<div style="font-size:13px; color:#6B7894; margin-top:2px; line-height:1.6;">${desc}</div>` : ''}
+            </div>
+          </div>`;
+        const igDesc = igDone
+          ? window.t('tutorPend.igDone', '已確認你的 Instagram 帳戶。')
+          : window.t('tutorPend.igWaiting', '我們會經 Instagram 向 @{ig} 傳送確認訊息，請留意收件匣及「訊息請求」。').replace('{ig}', escapeHtmlLocal(app.instagram || ''));
         pendingPanel.innerHTML = `
-          <div style="text-align:center; padding:30px 16px;">
-            <div style="font-size:44px; margin-bottom:10px;"></div>
-            <h3 style="font-size:17px; font-weight:bold; color:var(--brand-800); margin-bottom:6px;">${window.t('tutor.s4', '導師申請審批中')}</h3>
-            <p style="font-size:14px; color:#666; max-width:360px; margin:0 auto;">${window.t('tutor.s5', '您的導師申請已經收到，請耐心等候管理員審批。批核之後這裡就會變成完整的教材管理後台。')}</p>
+          <div style="padding:20px 16px; max-width:440px; margin:0 auto;">
+            <h3 style="font-size:17px; font-weight:bold; color:var(--brand-800); margin-bottom:4px; text-align:center;">${window.t('tutor.s4', '導師申請審批中')}</h3>
+            <p style="font-size:13px; color:#6B7894; text-align:center; margin-bottom:14px;">${window.t('tutorPend.sub', '批准後，這裡會變成教材管理後台。')}</p>
+            ${step(true, false, window.t('tutorPend.step1', '已提交申請'), '')}
+            ${app.instagram ? step(igDone, !igDone, window.t('tutorPend.step2', 'Instagram 身份核實'), igDesc) : ''}
+            ${step(false, igDone || !app.instagram, window.t('tutorPend.step3', '管理員批核'), window.t('tutorPend.step3d', '批核結果會在這裡顯示。'))}
           </div>
         `;
       } else if (app.status === 'rejected') {
@@ -405,11 +521,23 @@ window.applyRoleBasedSidebar = function() {
     '其他（自行輸入）',
   ];
 
-  window.openTutorAddSubjectModal = function() {
+  // v1.255.0：新增科目只可揀導師登記的任教學科（最多 3 科，可在「導師檔案」修改）
+  window.openTutorAddSubjectModal = async function() {
     const select = document.getElementById('tutor-add-subject-select');
+    let allowed = [];
+    try {
+      const tSnap = await window.fs.getDoc(window.fs.doc(window.db, 'tutors', window.currentUser.uid));
+      allowed = (tSnap.exists() && Array.isArray(tSnap.data().subjectsIntended)) ? tSnap.data().subjectsIntended : [];
+    } catch (e) { allowed = []; }
+    const existing = new Set(tutorSubjects.map((d) => d.data().name));
+    const options = allowed.filter((s) => !existing.has(s));
+    if (options.length === 0) {
+      window.showToast(window.t('tutor.allSubjectsAdded', '已新增全部任教學科。如要教其他科目，請先在「導師檔案」修改任教學科。'), '');
+      return;
+    }
     if (select) {
-      select.innerHTML = TUTOR_DSE_SUBJECTS.map((s) => `<option value="${escapeHtmlLocal(s)}">${escapeHtmlLocal(window.translateSubjectName ? window.translateSubjectName(s) : s)}</option>`).join('');
-      select.value = TUTOR_DSE_SUBJECTS[0];
+      select.innerHTML = options.map((s) => `<option value="${escapeHtmlLocal(s)}">${escapeHtmlLocal(window.translateSubjectName ? window.translateSubjectName(s) : s)}</option>`).join('');
+      select.value = options[0];
     }
     const customInput = document.getElementById('tutor-add-subject-custom');
     if (customInput) customInput.value = '';
