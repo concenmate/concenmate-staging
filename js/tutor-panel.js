@@ -231,7 +231,18 @@ window.applyRoleBasedSidebar = function() {
           .map((s) => `<span class="tag" style="background:#F6F7FB; color:#29395C;">${escapeHtmlLocal(window.translateSubjectName ? window.translateSubjectName(s) : s)}</span>`)
           .join('');
       }
-      if (metaEl) metaEl.innerHTML = tutorMetaHtml(t);
+      if (metaEl) {
+        // v1.257.0：導師自願公開的聯絡方式＋安全提示
+        metaEl.innerHTML = tutorMetaHtml(t) + (t.publicContact ? `
+          <div style="margin-top:10px; background:#F5F7F8; border-radius:10px; padding:10px 12px; text-align:left;">
+            <div style="font-size:13px; font-weight:bold; color:var(--brand-800);">${window.t('tutorview.contactTitle', '聯絡導師')}</div>
+            <div style="font-size:14px; color:#333; margin-top:2px; word-break:break-all;">${escapeHtmlLocal(t.publicContact)}</div>
+            <div style="font-size:12px; color:#8A90A0; margin-top:6px; line-height:1.6;">${window.t('tutorview.contactSafety', '未滿 18 歲的同學，請在家長或監護人同意下聯絡導師。補習安排及收費由導師與學生自行商討，書伴不參與。')}</div>
+          </div>` : '');
+      }
+      if (!isSelfPreview) {
+        countOnce('t:' + uid, () => window.fs.updateDoc(window.fs.doc(window.db, 'tutors', uid), { profileViews: window.fs.increment(1) }).catch(() => {}));
+      }
       if (followerCountEl) followerCountEl.innerText = u.followerCount || 0;
       if (window.currentUser && uid !== window.currentUser.uid && typeof window.renderFollowButton === 'function') {
         window.renderFollowButton(uid, u, 'tutorview-follow-wrap');
@@ -242,6 +253,14 @@ window.applyRoleBasedSidebar = function() {
       if (notesWrap) notesWrap.innerHTML = `<p style="font-size:13px; color:#c0392b; text-align:center;">${escapeHtmlLocal(err.message || err)}</p>`;
     }
   };
+
+  // v1.257.0：瀏覽統計——同一個瀏覽器分頁內每位導師／每份教材只計一次
+  const countedViews = new Set();
+  function countOnce(key, fn) {
+    if (countedViews.has(key)) return;
+    countedViews.add(key);
+    try { fn(); } catch (e) { /* 統計失敗不影響使用 */ }
+  }
 
   // v1.256.0：導師公開資料（性別、學歷、任教區域、網課）
   function tutorMetaHtml(t, compact) {
@@ -346,6 +365,7 @@ window.applyRoleBasedSidebar = function() {
     else { statusText = window.t('tutor.s4', '導師申請審批中'); statusStyle = 'background:#FFF4D6; color:#7A5A00;'; }
 
     const published = notes.filter((n) => n.status === 'published').length;
+    const totalPreviews = notes.reduce((sum, n) => sum + Number(n.previewCount || 0), 0);
     const todos = [];
     if (approved) {
       if (!tutor.bio) todos.push({ text: window.t('tutorHome.todoBio', '填寫自我介紹，讓學生更了解你'), tab: 'tutor-profile' });
@@ -368,6 +388,8 @@ window.applyRoleBasedSidebar = function() {
         ${stat(subjectCount, window.t('tutorHome.subjects', '科目'))}
         ${stat(published, window.t('home.statMaterials', '已上架教材'))}
         ${stat(notes.length - published, window.t('tutorHome.drafts', '未上架教材'))}
+        ${stat(Number(tutor.profileViews || 0), window.t('tutorStats.profileViews', '導師頁瀏覽次數'))}
+        ${stat(totalPreviews, window.t('tutorStats.totalPreviews', '教材預覽次數'))}
       </div>` : ''}
       ${todos.length ? `<div style="font-size:13px; font-weight:bold; color:#555; margin-bottom:4px;">${window.t('tutorHome.todoTitle', '待辦事項')}</div>
         ${todos.map((x) => `<button type="button" onclick="window.switchTab('${x.tab}')" style="display:flex; justify-content:space-between; align-items:center; width:100%; text-align:left; background:#fff; border:1px solid #E3E7EF; border-radius:10px; padding:9px 12px; margin-bottom:6px; cursor:pointer; font-size:14px; color:var(--brand-800);"><span>${escapeHtmlLocal(x.text)}</span><span style="color:var(--brand-600);">›</span></button>`).join('')}`
@@ -438,6 +460,11 @@ window.applyRoleBasedSidebar = function() {
           <input type="text" id="tp-ig" class="input-field" maxlength="31" autocapitalize="none" autocorrect="off" spellcheck="false" value="${escapeHtmlLocal(app.instagram || '')}">
           <p style="font-size:12px; color:#6B7894; margin-top:4px;">${window.t('tutorProf.igHint', '更改 Instagram ID 後需要重新核實，核實前不會影響你的導師身份。Instagram ID 不會公開。')}</p>
         </div>
+        <div>
+          <label ${L}>${window.t('tutorProf.contactLabel', '公開聯絡方式（可留空）')}</label>
+          <input type="text" id="tp-contact" class="input-field" maxlength="80" value="${escapeHtmlLocal(t.publicContact || '')}" placeholder="${escapeHtmlLocal(window.t('tutorProf.contactPlaceholder', '例如：WhatsApp 6123 4567／補習社電話'))}">
+          <p style="font-size:12px; color:#6B7894; margin-top:4px;">${window.t('tutorProf.contactHint', '會顯示在你的導師頁，學生可以直接聯絡你。請只填寫你願意公開的聯絡方式。')}</p>
+        </div>
         <div style="background:#F5F7F8; border-radius:10px; padding:10px 12px; font-size:13px; color:#555; line-height:1.8;">
           <div><b>${window.t('admin.tutorAppGender', '性別：')}</b>${genderText}</div>
           <div><b>${window.t('admin.tutorAppEdu', '學歷：')}</b>${eduText}</div>
@@ -450,6 +477,93 @@ window.applyRoleBasedSidebar = function() {
       </div>`;
     if (typeof window.renderStudentFavSubjectChipPicker === 'function') window.renderStudentFavSubjectChipPicker('tp-subjects-picker', 'tp-subjects', 3);
     if (typeof window.renderRegDistrictPicker === 'function') window.renderRegDistrictPicker('tp-districts-picker', 'tp-districts');
+    window.renderTutorAdRequestSection();
+  };
+
+  // ===================== v1.257.0：導師自助申請地區補習廣告 =====================
+  // 只在後台開放地區廣告後（admin_config/navVisibility.adsEnabled）先顯示；管理員可預覽。
+  // 導師提交申請 → 超級管理員在「地區補習廣告」分頁批核並設定刊登日期；費用另行安排。
+  window.renderTutorAdRequestSection = async function() {
+    const panel = document.getElementById('tutor-profile-panel');
+    if (!panel || !window.currentUser || window.currentUser.role !== 'tutor') return;
+    const isAdmin = typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin();
+    let box = document.getElementById('tutor-adreq-box');
+    if (window.tutorAdsEnabled !== true && !isAdmin) { if (box) box.remove(); return; }
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'tutor-adreq-box';
+      box.style.cssText = 'margin-top:22px; padding-top:18px; border-top:1px solid #E3E7EF; max-width:560px;';
+      panel.appendChild(box);
+    }
+    let reqs = [];
+    try {
+      const snap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAdRequests'), window.fs.where('tutorUid', '==', window.currentUser.uid)));
+      reqs = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    } catch (e) { reqs = []; }
+    const statusText = (r) => r.status === 'approved' ? window.t('tutorAd.statusApproved', '已批准')
+      : (r.status === 'rejected' ? window.t('tutorAd.statusRejected', '未獲批准') : window.t('tutorAd.statusPending', '審批中'));
+    const L = 'style="font-size:13px; font-weight:bold; color:#555;"';
+    const hasPending = reqs.some((r) => r.status === 'pending');
+    box.innerHTML = `
+      <h3 style="font-size:16px; font-weight:bold; color:var(--brand-800); margin-bottom:4px;">${window.t('tutorAd.title', '申請地區補習廣告')}${window.tutorAdsEnabled !== true ? ` <span style="font-size:12px; font-weight:normal; color:#8A90A0;">${window.t('tutorAd.adminPreview', '（管理員預覽，未對導師開放）')}</span>` : ''}</h3>
+      <p style="font-size:13px; color:#6B7894; line-height:1.7; margin-bottom:10px;">${window.t('tutorAd.intro', '廣告會顯示在所選地區的溫習排行榜上方，並標明「廣告」。提交後我們會聯絡你確認刊登日期及費用。')}</p>
+      ${reqs.length ? `<div style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;">${reqs.map((r) => `
+        <div style="border:1px solid #E3E7EF; border-radius:10px; padding:8px 12px; font-size:13px;">
+          <div style="display:flex; justify-content:space-between; gap:8px;"><b style="color:var(--brand-800);">${escapeHtmlLocal(r.title)}</b><span style="color:#6B7894;">${statusText(r)}</span></div>
+          ${r.status === 'rejected' && r.rejectReason ? `<div style="color:#8a2f2f; margin-top:2px;">${window.t('feat.s11', '原因：')}${escapeHtmlLocal(r.rejectReason)}</div>` : ''}
+          ${r.status === 'pending' ? `<button class="btn btn-outline" style="font-size:12px; padding:2px 8px; margin-top:6px;" onclick="window.withdrawTutorAdRequest('${r.id}')">${window.t('tutorAd.withdraw', '撤回申請')}</button>` : ''}
+        </div>`).join('')}</div>` : ''}
+      ${hasPending ? `<p style="font-size:13px; color:#6B7894;">${window.t('tutorAd.onePending', '你已有一個審批中的申請，處理後才可以再提交。')}</p>` : `
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div><label ${L}>${window.t('tutorAd.fTitle', '廣告標題 *')}</label><input id="tad-title" class="input-field" maxlength="40"></div>
+        <div><label ${L}>${window.t('tutorAd.fBody', '內容（最多 120 字）')}</label><textarea id="tad-body" class="input-field" rows="2" maxlength="120"></textarea></div>
+        <div><label ${L}>${window.t('tutorAd.fContact', '聯絡方式 *')}</label><input id="tad-contact" class="input-field" maxlength="60" value="${escapeHtmlLocal(document.getElementById('tp-contact') ? document.getElementById('tp-contact').value : '')}"></div>
+        <div><label ${L}>${window.t('tutorAd.fLink', '連結（可留空，必須以 https:// 開頭）')}</label><input id="tad-link" class="input-field" maxlength="300" placeholder="https://"></div>
+        <div><label ${L}>${window.t('tutorAd.fDistricts', '顯示地區 *')}</label><div id="tad-districts-picker"></div><input type="hidden" id="tad-districts" value="${escapeHtmlLocal(document.getElementById('tp-districts') ? document.getElementById('tp-districts').value : '')}"></div>
+        <div><label ${L}>${window.t('tutorAd.fMonths', '刊登月數 *')}</label>
+          <select id="tad-months" class="input-field">${[1, 2, 3, 6, 12].map((m) => `<option value="${m}">${window.t('tutorAd.monthsOpt', '{n} 個月').replace('{n}', m)}</option>`).join('')}</select></div>
+        <div><button class="btn btn-primary" type="button" id="tad-submit" onclick="window.submitTutorAdRequest()">${window.t('tutorAd.submit', '提交廣告申請')}</button></div>
+      </div>`}`;
+    if (!hasPending && typeof window.renderRegDistrictPicker === 'function') window.renderRegDistrictPicker('tad-districts-picker', 'tad-districts');
+  };
+
+  window.submitTutorAdRequest = async function() {
+    const val = (id) => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
+    const title = val('tad-title');
+    const contact = val('tad-contact');
+    const linkUrl = val('tad-link');
+    const districts = val('tad-districts').split('、').map((x) => x.trim()).filter(Boolean);
+    if (!title) { window.showToast(window.t('tutorAd.needTitle', '請填寫廣告標題'), '⚠️'); return; }
+    if (!contact) { window.showToast(window.t('tutorAd.needContact', '請填寫聯絡方式'), '⚠️'); return; }
+    if (linkUrl && !/^https:\/\/[^\s"'<>`]+$/i.test(linkUrl)) { window.showToast(window.t('tutorAd.badLink', '連結必須以 https:// 開頭'), '⚠️'); return; }
+    if (!districts.length) { window.showToast(window.t('reg.needTutorDistrict', '請至少選擇一個任教區域'), '⚠️'); return; }
+    const btn = document.getElementById('tad-submit');
+    if (btn) btn.disabled = true;
+    try {
+      await window.fs.addDoc(window.fs.collection(window.db, 'tutorAdRequests'), {
+        tutorUid: window.currentUser.uid,
+        tutorName: String(window.currentUser.username || '').slice(0, 30),
+        title, body: val('tad-body'), contact, linkUrl, districts,
+        months: parseInt(val('tad-months'), 10) || 1,
+        status: 'pending',
+        createdAt: Date.now(),
+      });
+      window.showToast(window.t('tutorAd.submitted', '已提交廣告申請，我們會盡快聯絡你'), '');
+      window.renderTutorAdRequestSection();
+    } catch (err) {
+      window.showToast(window.friendlyErrorText ? window.friendlyErrorText(err) : (err.message || err), '❌');
+      if (btn) btn.disabled = false;
+    }
+  };
+
+  window.withdrawTutorAdRequest = async function(id) {
+    if (!(await window.appConfirm(window.t('tutorAd.confirmWithdraw', '確定撤回這個廣告申請？')))) return;
+    try {
+      await window.fs.deleteDoc(window.fs.doc(window.db, 'tutorAdRequests', id));
+      window.renderTutorAdRequestSection();
+    } catch (err) {
+      window.showToast(window.friendlyErrorText ? window.friendlyErrorText(err) : (err.message || err), '❌');
+    }
   };
 
   window.saveTutorProfile = async function() {
@@ -466,7 +580,7 @@ window.applyRoleBasedSidebar = function() {
     const btn = document.getElementById('tp-save-btn');
     if (btn) btn.disabled = true;
     try {
-      const res = await window.callCloudFunction('updateTutorProfile', { displayName, bio: val('tp-bio').trim(), subjects, districts, teachOnline, instagram });
+      const res = await window.callCloudFunction('updateTutorProfile', { displayName, bio: val('tp-bio').trim(), subjects, districts, teachOnline, instagram, publicContact: val('tp-contact').trim() });
       window.showToast(res && res.instagramChanged
         ? window.t('tutorProf.savedIgChanged', '已儲存。我們會經 Instagram 重新核實你的新帳戶。')
         : window.t('tutorProf.saved', '已儲存導師檔案'), '');
@@ -867,6 +981,7 @@ window.applyRoleBasedSidebar = function() {
         <div style="font-size:12px; color:#888; margin-bottom:6px; min-height:16px;">${escapeHtmlLocal(n.description || '')}</div>
         <div style="font-size:13px; color:#3F588F; font-weight:700;">${centsToDollarStr(n.priceCents)}</div>
         <div style="font-size:12px; color:#aaa; margin:4px 0;">${n.pageCount ? (n.pageCount + window.t('tutor.s23', ' 頁')) : window.t('tutor.s24', '頁數計算中…')}${n.previewPages && n.previewPages.length ? window.t('tutor.s25', '　預覽頁：') + n.previewPages.join(', ') : ''}</div>
+        ${n.status === 'published' ? `<div style="font-size:12px; color:#6B7894; margin-bottom:4px;">${window.t('tutorStats.notePreviews', '學生預覽 {n} 次').replace('{n}', Number(n.previewCount || 0))}</div>` : ''}
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
           ${n.fullStoragePath
             ? `<button class="btn btn-outline" style="font-size:12px; padding:4px 8px;" onclick="window.previewTutorNoteFull('${id}')">${window.t('tutor.s26', '預覽整份文件')}</button>`
@@ -1100,6 +1215,9 @@ window.applyRoleBasedSidebar = function() {
       const n = snap.data();
       if (!n.previewStoragePath) { window.showToast(window.t('tutorview.noPreviewSet', '這份教材尚未設定預覽頁'), '⚠️'); return; }
       showPdfPreviewModal(n.previewStoragePath, window.t('tutorview.previewTitlePrefix', '預覽：') + (n.title || ''));
+      if (window.currentUser && n.tutorUid !== window.currentUser.uid) {
+        countOnce('n:' + noteId, () => window.fs.updateDoc(window.fs.doc(window.db, 'tutorNotes', noteId), { previewCount: window.fs.increment(1) }).catch(() => {}));
+      }
     } catch (err) {
       window.showToast(window.t('tutorview.openFileFailedTemplate', '開啟檔案失敗：{msg}').replace('{msg}', err.message || err), '❌');
     }
