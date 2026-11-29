@@ -1968,6 +1968,7 @@
     'tutorHome.todoNote': { 'zh-Hant': '上載第一份教材', 'en': 'Upload your first material', 'yue': '上載第一份教材' },
     'tutorHome.todoPending': { 'zh-Hant': '查看申請進度', 'en': 'View application progress', 'yue': '睇申請進度' },
     'tutorHome.allDone': { 'zh-Hant': '暫時沒有待辦事項。', 'en': 'Nothing to do for now.', 'yue': '暫時冇待辦事項。' },
+    'tutor.previewFailed': { 'zh-Hant': '暫時未能預覽檔案，請稍後再試', 'en': 'Unable to preview the file right now. Please try again later.', 'yue': '暫時預覽唔到個檔案，遲啲再試吓' },
     'reg.idTutor': { 'zh-Hant': '導師', 'en': 'Tutor', 'yue': '導師' },
     'reg.idTutorHint': { 'zh-Hant': '需要管理員審批', 'en': 'Needs admin approval', 'yue': '要管理員審批' },
     'reg.step3Title': { 'zh-Hant': '基本資料', 'en': 'Basic information', 'yue': '基本資料' },

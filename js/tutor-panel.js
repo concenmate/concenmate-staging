@@ -974,7 +974,14 @@ window.applyRoleBasedSidebar = function() {
     if (pdfPreviewDoc && pdfPreviewPage < pdfPreviewDoc.numPages) renderPdfPreviewPage(pdfPreviewPage + 1);
   };
 
-  async function showPdfPreviewModal(url, titleText) {
+  // v1.256.1：經 Firebase SDK 直接讀取檔案內容（每次都按 storage.rules 檢查權限），
+  // 唔再產生可以轉發俾其他人嘅永久下載連結
+  async function loadPdfDocFromStorage(storagePath) {
+    const bytes = await window.storageApi.getBytes(window.storageApi.ref(window.storage, storagePath));
+    return window.pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise;
+  }
+
+  async function showPdfPreviewModal(storagePath, titleText) {
     const titleEl = document.getElementById('pdf-preview-title');
     if (titleEl) titleEl.innerText = titleText;
     if (typeof window.openModal === 'function') window.openModal('modal-pdf-preview');
@@ -982,7 +989,7 @@ window.applyRoleBasedSidebar = function() {
     if (label) label.innerText = window.t('qa.loading', '載入中…');
     try {
       await window.ensurePdfJs();
-      pdfPreviewDoc = await window.pdfjsLib.getDocument(url).promise;
+      pdfPreviewDoc = await loadPdfDocFromStorage(storagePath);
       await renderPdfPreviewPage(1);
     } catch (err) {
       // ⚠️ 呢度最常見嘅失敗原因唔係檔案本身有問題，而係 Firebase Storage
@@ -993,9 +1000,10 @@ window.applyRoleBasedSidebar = function() {
       // 掂。喺未設定好之前，都要俾導師/學生繼續用得到功能，所以呢度會
       // 自動降級：關咗個彈出視窗，改為喺新分頁直接開個 PDF 網址（呢個
       // 純粹瀏覽器顯示 PDF，唔涉及 fetch()，唔會撞到 CORS）。
+      // v1.256.1：唔再改用新分頁開啟（會露出可轉發的下載連結）
+      console.error('PDF 預覽失敗:', err);
       window.closePdfPreviewModal();
-      window.showToast(window.t('tutor.s32', '目前未能在頁面內預覽，已改用新分頁開啟檔案'), '📄');
-      window.open(url, '_blank');
+      window.showToast(window.t('tutor.previewFailed', '暫時未能預覽檔案，請稍後再試'), '⚠️');
     }
   }
 
@@ -1008,24 +1016,14 @@ window.applyRoleBasedSidebar = function() {
     const docSnap = findTutorNoteDocById(noteId);
     const n = docSnap && docSnap.data();
     if (!n || !n.fullStoragePath) { window.showToast(window.t('tutor.s33', '找不到這份教材的檔案'), '⚠️'); return; }
-    try {
-      const url = await window.storageApi.getDownloadURL(window.storageApi.ref(window.storage, n.fullStoragePath));
-      showPdfPreviewModal(url, window.t('tutor.previewWholeTitle', '預覽整份文件：') + (n.title || ''));
-    } catch (err) {
-      window.showToast(window.t('tutor.s34', '開啟檔案失敗：') + (err.message || err), '❌');
-    }
+    showPdfPreviewModal(n.fullStoragePath, window.t('tutor.previewWholeTitle', '預覽整份文件：') + (n.title || ''));
   };
 
   window.previewTutorNoteStudentView = async function(noteId) {
     const docSnap = findTutorNoteDocById(noteId);
     const n = docSnap && docSnap.data();
     if (!n || !n.previewStoragePath) { window.showToast(window.t('tutorview.noPreviewSet', '這份教材尚未設定預覽頁'), '⚠️'); return; }
-    try {
-      const url = await window.storageApi.getDownloadURL(window.storageApi.ref(window.storage, n.previewStoragePath));
-      showPdfPreviewModal(url, window.t('tutor.previewStudentTitle', '預覽（學生視角）：') + (n.title || ''));
-    } catch (err) {
-      window.showToast(window.t('tutor.s34', '開啟檔案失敗：') + (err.message || err), '❌');
-    }
+    showPdfPreviewModal(n.previewStoragePath, window.t('tutor.previewStudentTitle', '預覽（學生視角）：') + (n.title || ''));
   };
 
   // ===================== 「查看用戶資料卡」入面嘅導師教材列表（學生用） =====================
@@ -1101,8 +1099,7 @@ window.applyRoleBasedSidebar = function() {
       if (!snap.exists() || snap.data().status !== 'published') { window.showToast(window.t('tutorview.noteNotFound', '找不到這份教材'), '⚠️'); return; }
       const n = snap.data();
       if (!n.previewStoragePath) { window.showToast(window.t('tutorview.noPreviewSet', '這份教材尚未設定預覽頁'), '⚠️'); return; }
-      const url = await window.storageApi.getDownloadURL(window.storageApi.ref(window.storage, n.previewStoragePath));
-      showPdfPreviewModal(url, window.t('tutorview.previewTitlePrefix', '預覽：') + (n.title || ''));
+      showPdfPreviewModal(n.previewStoragePath, window.t('tutorview.previewTitlePrefix', '預覽：') + (n.title || ''));
     } catch (err) {
       window.showToast(window.t('tutorview.openFileFailedTemplate', '開啟檔案失敗：{msg}').replace('{msg}', err.message || err), '❌');
     }
@@ -1117,7 +1114,11 @@ window.applyRoleBasedSidebar = function() {
   const thumbCache = {};
 
   async function loadTutorNoteThumbnails(docs) {
-    try { await window.ensurePdfJs(); } catch (e) { console.warn(e); return; }
+    try { await window.ensurePdfJs(); } catch (e) {
+      console.warn(e);
+      docs.forEach((d) => { const el = document.getElementById('tutor-note-thumb-' + d.id); if (el) el.innerHTML = ''; });
+      return;
+    }
     for (const docSnap of docs) {
       const n = docSnap.data();
       const id = docSnap.id;
@@ -1128,8 +1129,7 @@ window.applyRoleBasedSidebar = function() {
         continue;
       }
       try {
-        const url = await window.storageApi.getDownloadURL(window.storageApi.ref(window.storage, n.fullStoragePath));
-        const pdfDoc = await window.pdfjsLib.getDocument(url).promise;
+        const pdfDoc = await loadPdfDocFromStorage(n.fullStoragePath);
         const page = await pdfDoc.getPage(1);
         const baseViewport = page.getViewport({ scale: 1 });
         const scale = 240 / baseViewport.width;
