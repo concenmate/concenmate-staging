@@ -522,6 +522,27 @@ window.applyRoleBasedSidebar = function() {
       const snap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAdRequests'), window.fs.where('tutorUid', '==', window.currentUser.uid)));
       reqs = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     } catch (e) { reqs = []; }
+    // v1.259.0：已刊登的廣告——顯示刊登日期、狀態、曝光及點擊次數
+    let myAds = [];
+    try {
+      const adSnap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAds'), window.fs.where('tutorUid', '==', window.currentUser.uid)));
+      myAds = adSnap.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    } catch (e) { myAds = []; }
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const adStatus = (a) => !a.active ? window.t('tutorAd.adOff', '已停用')
+      : (a.endDate && a.endDate < todayIso ? window.t('tutorAd.adEnded', '已完結')
+        : (a.startDate && a.startDate > todayIso ? window.t('tutorAd.adScheduled', '未開始') : window.t('tutorAd.adLive', '刊登中')));
+    const myAdsHtml = myAds.length ? `
+      <div style="font-size:13px; font-weight:bold; color:var(--brand-800); margin:4px 0 6px;">${window.t('tutorAd.myAdsTitle', '我的廣告')}</div>
+      <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:14px;">${myAds.map((a) => {
+        const v = Number(a.views || 0), c = Number(a.clicks || 0);
+        const stat = (num, label) => `<div style="flex:1; min-width:70px;"><div style="font-size:16px; font-weight:800; color:var(--brand-800);">${num}</div><div style="font-size:11px; color:#7A8499;">${label}</div></div>`;
+        return `<div style="border:1px solid var(--brand-200); border-radius:10px; padding:10px 12px; background:#FBFCFE;">
+          <div style="display:flex; justify-content:space-between; gap:8px; font-size:13px;"><b style="color:var(--brand-800);">${escapeHtmlLocal(a.title || '')}</b><span style="color:#6B7894;">${adStatus(a)}</span></div>
+          <div style="font-size:12px; color:#7A8499; margin-top:2px;">${escapeHtmlLocal(a.startDate || '—')} ~ ${escapeHtmlLocal(a.endDate || '—')}</div>
+          <div style="display:flex; gap:10px; margin-top:8px;">${stat(v, window.t('tutorAd.views', '曝光次數'))}${stat(c, window.t('tutorAd.clicks', '點擊次數'))}${stat(v ? (c / v * 100).toFixed(1) + '%' : '—', window.t('tutorAd.ctr', '點擊率'))}</div>
+        </div>`;
+      }).join('')}</div>` : '';
     const statusText = (r) => r.status === 'approved' ? window.t('tutorAd.statusApproved', '已批准')
       : (r.status === 'rejected' ? window.t('tutorAd.statusRejected', '未獲批准') : window.t('tutorAd.statusPending', '審批中'));
     const L = 'style="font-size:13px; font-weight:bold; color:#555;"';
@@ -529,6 +550,7 @@ window.applyRoleBasedSidebar = function() {
     box.innerHTML = `
       <h3 style="font-size:16px; font-weight:bold; color:var(--brand-800); margin-bottom:4px;">${window.t('tutorAd.title', '申請地區補習廣告')}${window.tutorAdsEnabled !== true ? ` <span style="font-size:12px; font-weight:normal; color:#8A90A0;">${window.t('tutorAd.adminPreview', '（管理員預覽，未對導師開放）')}</span>` : ''}</h3>
       <p style="font-size:13px; color:#6B7894; line-height:1.7; margin-bottom:10px;">${window.t('tutorAd.intro', '廣告會顯示在所選地區的溫習排行榜上方，並標明「廣告」。提交後我們會聯絡你確認刊登日期及費用。')}</p>
+      ${myAdsHtml}
       ${reqs.length ? `<div style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;">${reqs.map((r) => `
         <div style="border:1px solid #E3E7EF; border-radius:10px; padding:8px 12px; font-size:13px;">
           <div style="display:flex; justify-content:space-between; gap:8px;"><b style="color:var(--brand-800);">${escapeHtmlLocal(r.title)}</b><span style="color:#6B7894;">${statusText(r)}</span></div>
@@ -629,11 +651,14 @@ window.applyRoleBasedSidebar = function() {
       if (pendingPanel) pendingPanel.style.display = 'none';
       if (approvedPanel) approvedPanel.style.display = 'block';
       loadTutorSubjects();
+      renderTutorMatStats();
       return;
     }
 
     // 未批核（或者已被拒）：唔顯示管理介面，改為顯示審批狀態
     if (approvedPanel) approvedPanel.style.display = 'none';
+    const statsBoxPending = document.getElementById('tutor-mat-stats');
+    if (statsBoxPending) statsBoxPending.innerHTML = '';
     if (!pendingPanel) return;
     pendingPanel.style.display = 'block';
     pendingPanel.innerHTML = ('<p style="text-align:center; color:#999; padding:20px;">' + window.t('tutor.s1', '正在查詢申請狀態…') + '</p>');
@@ -695,6 +720,42 @@ window.applyRoleBasedSidebar = function() {
     }
   };
 
+  // v1.259.0：管理教材頁首數據（科目、已上架教材、學生預覽、導師頁瀏覽）
+  // 讀取完成先一次過顯示，唔會先出 0 再跳數字
+  async function renderTutorMatStats() {
+    const box = document.getElementById('tutor-mat-stats');
+    const u = window.currentUser;
+    if (!box || !u) return;
+    try {
+      const [notesSnap, subjSnap, tutorSnap] = await Promise.all([
+        window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorNotes'), window.fs.where('tutorUid', '==', u.uid))),
+        window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorSubjects'), window.fs.where('tutorUid', '==', u.uid))),
+        window.fs.getDoc(window.fs.doc(window.db, 'tutors', u.uid)).catch(() => null),
+      ]);
+      const notes = notesSnap.docs.map((d) => d.data());
+      const published = notes.filter((n) => n.status === 'published').length;
+      const previews = notes.reduce((sum, n) => sum + (Number(n.previewCount) || 0), 0);
+      const views = tutorSnap && tutorSnap.exists() ? Number(tutorSnap.data().profileViews || 0) : 0;
+      const cell = (num, label) => `<div class="tm-stat"><div class="tm-stat-num">${num}</div><div class="tm-stat-label">${label}</div></div>`;
+      box.innerHTML = cell(subjSnap.size, window.t('tutorHome.subjects', '科目'))
+        + cell(published, window.t('tutorMat.statPublished', '已上架教材'))
+        + cell(previews, window.t('tutorStats.totalPreviews', '教材預覽次數'))
+        + cell(views, window.t('tutorStats.profileViews', '導師頁瀏覽次數'));
+    } catch (e) {
+      box.innerHTML = '';
+    }
+  }
+
+  // 右邊冇教材可以顯示時嘅提示（例如未有科目／未有課題）
+  function showTutorNotesPlaceholder(msg, fullWidth) {
+    const ph = document.getElementById('tutor-notes-placeholder');
+    if (!ph) return;
+    if (!msg) { ph.style.display = 'none'; return; }
+    ph.textContent = msg;
+    ph.style.gridColumn = fullWidth ? '1 / -1' : '';
+    ph.style.display = 'block';
+  }
+
   // ===================== 科目 =====================
   function loadTutorSubjects() {
     if (subjectsUnsub) subjectsUnsub();
@@ -715,6 +776,7 @@ window.applyRoleBasedSidebar = function() {
       } else if (!selectedSubjectId) {
         document.getElementById('tutor-topics-card').style.display = 'none';
         document.getElementById('tutor-notes-card').style.display = 'none';
+        showTutorNotesPlaceholder(window.t('tutor.s8', '還未有任何科目，點擊「＋ 新增科目」開始。'), true);
       }
     }, (err) => {
       const el = document.getElementById('tutor-subject-tabs');
@@ -726,13 +788,13 @@ window.applyRoleBasedSidebar = function() {
     const container = document.getElementById('tutor-subject-tabs');
     if (!container) return;
     if (tutorSubjects.length === 0) {
-      container.innerHTML = ('<p style="font-size:13px; color:#999;">' + window.t('tutor.s8', '還未有任何科目，點擊「＋ 新增科目」開始。') + '</p>');
+      container.innerHTML = '';
       return;
     }
     container.innerHTML = tutorSubjects.map((d) => {
       const s = d.data();
       const active = d.id === selectedSubjectId;
-      return `<button class="btn ${active ? 'btn-primary' : 'btn-outline'}" style="font-size:13px; padding:5px 12px;" onclick="window.selectTutorSubject('${d.id}')">${escapeHtmlLocal(s.name)}</button>`;
+      return `<button type="button" class="tm-subject-tab${active ? ' active' : ''}" onclick="window.selectTutorSubject('${d.id}')">${escapeHtmlLocal(window.translateSubjectName ? window.translateSubjectName(s.name) : s.name)}</button>`;
     }).join('');
   }
 
@@ -745,7 +807,8 @@ window.applyRoleBasedSidebar = function() {
     // v1.258.0：切換科目時即刻清走上一科嘅課題，等新資料讀到先顯示（唔會閃舊內容）
     tutorTopics = [];
     const topicTabs = document.getElementById('tutor-topic-tabs');
-    if (topicTabs) topicTabs.innerHTML = '<p style="font-size:13px; color:#999;">' + window.t('qa.loading', '載入中…') + '</p>';
+    if (topicTabs) topicTabs.innerHTML = '<p style="font-size:13px; color:#999; padding:4px 6px;">' + window.t('qa.loading', '載入中…') + '</p>';
+    showTutorNotesPlaceholder('', false);
     loadTutorTopics(subjectId);
   };
 
@@ -858,6 +921,7 @@ window.applyRoleBasedSidebar = function() {
         window.selectTutorTopic(tutorTopics[0].id);
       } else if (!selectedTopicId) {
         document.getElementById('tutor-notes-card').style.display = 'none';
+        showTutorNotesPlaceholder(window.t('tutor.s16', '這個科目還未有任何課題，點擊「＋ 新增課題」開始。'), false);
       }
     }, (err) => {
       const el = document.getElementById('tutor-topic-tabs');
@@ -869,19 +933,27 @@ window.applyRoleBasedSidebar = function() {
     const container = document.getElementById('tutor-topic-tabs');
     if (!container) return;
     if (tutorTopics.length === 0) {
-      container.innerHTML = ('<p style="font-size:13px; color:#999;">' + window.t('tutor.s16', '這個科目還未有任何課題，點擊「＋ 新增課題」開始。') + '</p>');
+      container.innerHTML = ('<p style="font-size:13px; color:#999; padding:4px 6px;">' + window.t('tutorMat.noTopics', '未有課題') + '</p>');
       return;
     }
     container.innerHTML = tutorTopics.map((d) => {
       const t = d.data();
       const active = d.id === selectedTopicId;
-      return `<button class="btn ${active ? 'btn-primary' : 'btn-outline'}" style="font-size:13px; padding:5px 12px;" onclick="window.selectTutorTopic('${d.id}')">${escapeHtmlLocal(t.name)}</button>`;
+      return `<button type="button" class="tm-topic-item${active ? ' active' : ''}" onclick="window.selectTutorTopic('${d.id}')">${escapeHtmlLocal(t.name)}</button>`;
     }).join('');
   }
 
   window.selectTutorTopic = function(topicId) {
     selectedTopicId = topicId;
     renderTutorTopicTabsUI();
+    showTutorNotesPlaceholder('', false);
+    const topicDoc = tutorTopics.find((d) => d.id === topicId);
+    const headingEl = document.getElementById('tutor-notes-heading');
+    if (headingEl) headingEl.textContent = topicDoc ? (topicDoc.data().name || '') : '';
+    const countEl = document.getElementById('tutor-notes-count');
+    if (countEl) countEl.textContent = '';
+    const gridEl = document.getElementById('tutor-notes-grid');
+    if (gridEl) gridEl.innerHTML = '';
     document.getElementById('tutor-notes-card').style.display = 'block';
     document.getElementById('tutor-note-upload-panel').style.display = 'none';
     loadTutorNotes(topicId);
@@ -992,39 +1064,40 @@ window.applyRoleBasedSidebar = function() {
   function buildTutorNoteCardHtml(docSnap, dragEnabled) {
     const n = docSnap.data();
     const id = docSnap.id;
-    const statusLabel = NOTE_STATUS_LABEL[n.status] || n.status;
+    // v1.259.0：狀態改用翻譯字典，卡片重新排版（縮圖＋狀態標籤、標題、價錢、操作列）
+    const statusLabel = window.t('tutorMat.status.' + n.status, NOTE_STATUS_LABEL[n.status] || n.status || '');
     const dragAttrs = dragEnabled
       ? `draggable="true" data-note-id="${id}" ondragstart="window.handleTutorNoteDragStart(event)" ondragover="window.handleTutorNoteDragOver(event)" ondrop="window.handleTutorNoteDrop(event)" ondragend="window.handleTutorNoteDragEnd(event)"`
       : `data-note-id="${id}"`;
+    const pagesText = n.pageCount ? (n.pageCount + window.t('tutor.s23', ' 頁')) : window.t('tutor.s24', '頁數計算中…');
+    const previewText = n.previewPages && n.previewPages.length ? window.t('tutor.s25', '　預覽頁：') + n.previewPages.join(', ') : '';
+    const btn = (label, onclick, cls) => `<button type="button" class="btn ${cls || 'btn-outline'}" onclick="${onclick}">${label}</button>`;
     return `
-      <div class="admin-card" style="margin-bottom:0; ${dragEnabled ? 'cursor:grab;' : ''}" ${dragAttrs}>
-        <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-          ${dragEnabled ? ('<span style="color:#bbb; font-size:14px;" title="' + window.t('tutor.s22', '拖曳可調整排序') + '">⠿</span>') : ''}
-          <div style="font-size:12px; color:#999;">${escapeHtmlLocal(statusLabel)}</div>
+      <div class="tm-note-card" style="${dragEnabled ? 'cursor:grab;' : ''}" ${dragAttrs}>
+        <div class="tm-note-thumb">
+          <div id="tutor-note-thumb-${id}" class="tutor-note-thumb" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">
+            <span style="font-size:11px; color:#A7B0C2;">${window.t('tutor.s30', '縮圖載入中…')}</span>
+          </div>
+          <span class="tm-note-pill ${escapeHtmlLocal(n.status || '')}">${escapeHtmlLocal(statusLabel)}</span>
+          ${dragEnabled ? ('<span class="tm-note-drag" title="' + window.t('tutor.s22', '拖曳可調整排序') + '">⠿</span>') : ''}
         </div>
-        <div id="tutor-note-thumb-${id}" class="tutor-note-thumb" style="width:100%; aspect-ratio:3/4; max-height:160px; border-radius:6px; background:#EEF3FA; display:flex; align-items:center; justify-content:center; margin-bottom:6px; overflow:hidden;">
-          <span style="font-size:11px; color:#bbb;">${window.t('tutor.s30', '縮圖載入中…')}</span>
-        </div>
-        <div style="font-weight:700; font-size:14px; color:var(--brand-800); margin-bottom:2px;">${escapeHtmlLocal(n.title)}</div>
-        <div style="font-size:12px; color:#888; margin-bottom:6px; min-height:16px;">${escapeHtmlLocal(n.description || '')}</div>
-        <div style="font-size:13px; color:#3F588F; font-weight:700;">${centsToDollarStr(n.priceCents)}</div>
-        <div style="font-size:12px; color:#aaa; margin:4px 0;">${n.pageCount ? (n.pageCount + window.t('tutor.s23', ' 頁')) : window.t('tutor.s24', '頁數計算中…')}${n.previewPages && n.previewPages.length ? window.t('tutor.s25', '　預覽頁：') + n.previewPages.join(', ') : ''}</div>
-        ${n.status === 'published' ? `<div style="font-size:12px; color:#6B7894; margin-bottom:4px;">${window.t('tutorStats.notePreviews', '學生預覽 {n} 次').replace('{n}', Number(n.previewCount || 0))}</div>` : ''}
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-          ${n.fullStoragePath
-            ? `<button class="btn btn-outline" style="font-size:12px; padding:4px 8px;" onclick="window.previewTutorNoteFull('${id}')">${window.t('tutor.s26', '預覽整份文件')}</button>`
-            : ''}
-          ${n.status === 'published' && n.previewStoragePath
-            ? `<button class="btn btn-outline" style="font-size:12px; padding:4px 8px;" onclick="window.previewTutorNoteStudentView('${id}')">${window.t('tutor.s27', '預覽（學生視角）')}</button>`
-            : ''}
-          ${n.status === 'awaiting_preview_selection' || n.status === 'published'
-            ? `<button class="btn btn-outline" style="font-size:12px; padding:4px 8px;" onclick="window.openTutorPreviewPicker('${id}', ${n.pageCount || 0})">${window.t('tutor.s28', '選擇預覽頁')}</button>`
-            : ''}
-          ${n.status === 'draft'
-            ? `<button class="btn btn-outline" style="font-size:12px; padding:4px 8px;" onclick="window.retryRegisterTutorNote('${id}')">${window.t('tutor.s29', '重試讀取頁數')}</button>`
-            : ''}
-          <button class="btn btn-outline" style="font-size:12px; padding:4px 8px;" onclick="window.promptEditTutorNote('${id}')">${window.t('qa.edit', '編輯')}</button>
-          <button class="btn btn-red" style="font-size:12px; padding:4px 8px;" onclick="window.deleteTutorNoteConfirm('${id}')">${window.t('qa.delete', '刪除')}</button>
+        <div class="tm-note-body">
+          <div class="tm-note-title">${escapeHtmlLocal(n.title)}</div>
+          ${n.description ? `<div class="tm-note-desc">${escapeHtmlLocal(n.description)}</div>` : ''}
+          <div class="tm-note-row">
+            <span class="tm-note-price">${centsToDollarStr(n.priceCents)}</span>
+            <span class="tm-note-meta">${pagesText}</span>
+          </div>
+          ${previewText ? `<div class="tm-note-meta">${previewText.trim()}</div>` : ''}
+          ${n.status === 'published' ? `<div class="tm-note-meta">${window.t('tutorStats.notePreviews', '學生預覽 {n} 次').replace('{n}', Number(n.previewCount || 0))}</div>` : ''}
+          <div class="tm-note-actions">
+            ${n.fullStoragePath ? btn(window.t('tutor.s26', '預覽整份文件'), `window.previewTutorNoteFull('${id}')`) : ''}
+            ${n.status === 'published' && n.previewStoragePath ? btn(window.t('tutor.s27', '預覽（學生視角）'), `window.previewTutorNoteStudentView('${id}')`) : ''}
+            ${n.status === 'awaiting_preview_selection' || n.status === 'published' ? btn(window.t('tutor.s28', '選擇預覽頁'), `window.openTutorPreviewPicker('${id}', ${n.pageCount || 0})`) : ''}
+            ${n.status === 'draft' ? btn(window.t('tutor.s29', '重試讀取頁數'), `window.retryRegisterTutorNote('${id}')`) : ''}
+            ${btn(window.t('qa.edit', '編輯'), `window.promptEditTutorNote('${id}')`)}
+            <button type="button" class="tm-link-danger" style="margin-left:auto;" onclick="window.deleteTutorNoteConfirm('${id}')">${window.t('qa.delete', '刪除')}</button>
+          </div>
         </div>
       </div>
     `;
@@ -1286,7 +1359,7 @@ window.applyRoleBasedSidebar = function() {
       const el = document.getElementById('tutor-note-thumb-' + id);
       if (!el || !n.fullStoragePath) continue;
       if (thumbCache[n.fullStoragePath]) {
-        el.innerHTML = `<img src="${thumbCache[n.fullStoragePath]}" style="width:100%; height:100%; object-fit:cover;" alt="">`;
+        el.innerHTML = `<img src="${thumbCache[n.fullStoragePath]}" style="width:100%; height:100%; object-fit:cover; object-position:top;" alt="">`;
         continue;
       }
       try {
@@ -1303,7 +1376,7 @@ window.applyRoleBasedSidebar = function() {
         thumbCache[n.fullStoragePath] = dataUrl;
         // 用戶可能喺載入緊期間已經切走課題／重排咗，重新check返個容器仲喺唔喺度
         const elAfter = document.getElementById('tutor-note-thumb-' + id);
-        if (elAfter) elAfter.innerHTML = `<img src="${dataUrl}" style="width:100%; height:100%; object-fit:cover;" alt="">`;
+        if (elAfter) elAfter.innerHTML = `<img src="${dataUrl}" style="width:100%; height:100%; object-fit:cover; object-position:top;" alt="">`;
       } catch (err) {
         // 同 showPdfPreviewModal() 嗰個 catch 一樣，最常見原因係 Storage
         // bucket 未開 CORS，唔係真係個檔案壞咗，所以呢度顯示中性嘅
@@ -1318,6 +1391,11 @@ window.applyRoleBasedSidebar = function() {
   function renderTutorNotesGridUI() {
     const container = document.getElementById('tutor-notes-grid');
     if (!container) return;
+    const countEl = document.getElementById('tutor-notes-count');
+    if (countEl) {
+      const pub = tutorNotes.filter((d) => d.data().status === 'published').length;
+      countEl.textContent = window.t('tutorMat.notesCount', '共 {n} 份教材，{p} 份已上架').replace('{n}', tutorNotes.length).replace('{p}', pub);
+    }
     if (tutorNotes.length === 0) {
       container.innerHTML = ('<p style="font-size:13px; color:#999; grid-column:1/-1;">' + window.t('tutor.s35', '這個課題還未有任何教材，點擊「上傳教材」開始。') + '</p>');
       return;

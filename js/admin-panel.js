@@ -3650,6 +3650,10 @@
         const snap = await window.fs.getDocs(window.fs.collection(window.db, 'tutorAds'));
         adminTutorAdsList = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        // v1.259.0：收費記錄另存 tutorAdBilling（只限管理員讀取，唔會俾其他用戶見到）
+        const bSnap = await window.fs.getDocs(window.fs.collection(window.db, 'tutorAdBilling')).catch(() => null);
+        adminTutorAdBilling = {};
+        if (bSnap) bSnap.docs.forEach(d => { adminTutorAdBilling[d.id] = d.data(); });
         // v1.257.0：導師廣告申請（待審批）
         const rSnap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAdRequests'), window.fs.where('status', '==', 'pending'))).catch(() => null);
         adReqs = rSnap ? rSnap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)) : [];
@@ -3661,15 +3665,32 @@
       const enabled = window.tutorAdsEnabled === true;
       const today = new Date().toISOString().slice(0, 10);
       const translateDist = window.translateDistrictName || ((n) => n);
+      const soon = new Date(); soon.setDate(soon.getDate() + 7);
+      const soonStr = soon.toISOString().slice(0, 10);
+      const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+      let liveCount = 0, soonCount = 0, paidThisMonth = 0, unpaidTotal = 0;
       const rows = adminTutorAdsList.map(a => {
         const ds = (a.districts || []).length ? a.districts.map(translateDist).join('、') : tA('allHk', '全港');
         const expired = a.endDate && a.endDate < today;
+        const isLive = a.active && !expired && !(a.startDate && a.startDate > today);
+        const expSoon = isLive && a.endDate && a.endDate <= soonStr;
+        if (isLive) liveCount++;
+        if (expSoon) soonCount++;
+        const bill = adminTutorAdBilling[a.id] || {};
+        const fee = Number(bill.feeHkd || 0);
+        if (fee && bill.paid && (bill.paidAt || 0) >= monthStart.getTime()) paidThisMonth += fee;
+        if (fee && !bill.paid) unpaidTotal += fee;
+        const views = Number(a.views || 0), clicks = Number(a.clicks || 0);
+        const ctr = views ? (clicks / views * 100).toFixed(1) + '%' : '—';
         const status = !a.active ? tA('statusOff', '已停用') : (expired ? tA('statusExpired', '已過期') : (a.startDate && a.startDate > today ? tA('statusScheduled', '未開始') : tA('statusOn', '刊登中')));
-        return `<div style="display:flex; gap:12px; align-items:flex-start; padding:10px 12px; border:1px solid #E9EDF5; border-radius:10px; background:#fff;">
+        const tag = (txt, bg, fg) => `<span style="font-size:11px; font-weight:bold; padding:1px 7px; border-radius:999px; background:${bg}; color:${fg}; margin-left:4px;">${txt}</span>`;
+        const feeHtml = fee ? `HK$${fee} ${bill.paid ? tag(tA('billPaid', '已收款'), '#E3E9F6', '#344976') : tag(tA('billUnpaid', '未收款'), '#F8E4D8', '#9A4B1E')}` : tA('billNone', '未設定');
+        return `<div style="display:flex; gap:12px; align-items:flex-start; padding:10px 12px; border:1px solid ${expSoon ? '#E8C9A0' : '#E9EDF5'}; border-radius:10px; background:#fff;">
           <div style="flex:1; min-width:0;">
-            <div style="font-weight:bold; color:#29395C;">${adEsc(a.title)} <span style="font-size:12px; color:#888; font-weight:normal;">${adEsc(a.advertiser || '')}</span></div>
+            <div style="font-weight:bold; color:#29395C;">${adEsc(a.title)} <span style="font-size:12px; color:#888; font-weight:normal;">${adEsc(a.advertiser || '')}</span>${expSoon ? tag(tA('expSoon', '7 日內到期'), '#FBEBD3', '#8A5A12') : ''}${a.tutorUid ? tag(tA('linkedTutor', '已連結導師頁'), '#EEF1F8', '#4A68A8') : ''}</div>
             <div style="font-size:12px; color:#666; margin-top:2px;">${tA('colDistricts', '地區：')}${adEsc(ds)}　${tA('colDates', '日期：')}${adEsc(a.startDate || '—')} ~ ${adEsc(a.endDate || '—')}</div>
-            <div style="font-size:12px; color:#666;">${tA('colStatus', '狀態：')}<strong>${status}</strong>　${tA('colClicks', '點擊次數：')}${Number(a.clicks || 0)}</div>
+            <div style="font-size:12px; color:#666;">${tA('colStatus', '狀態：')}<strong>${status}</strong>　${tA('colViews', '曝光：')}${views}　${tA('colClicks', '點擊次數：')}${clicks}　${tA('colCtr', '點擊率：')}${ctr}</div>
+            <div style="font-size:12px; color:#666;">${tA('colFee', '收費：')}${feeHtml}</div>
           </div>
           <div style="display:flex; flex-direction:column; gap:4px;">
             <button class="btn btn-outline" style="padding:3px 10px; font-size:12px;" onclick="window.adminEditTutorAd(${JSON.stringify(a.id).replace(/"/g, '&quot;')})">${tA('edit', '編輯')}</button>
@@ -3686,6 +3707,9 @@
             <input type="checkbox" ${enabled ? 'checked' : ''} style="width:18px; height:18px;" onchange="window.adminSetTutorAdsEnabled(this.checked, this)">
             <span style="flex:1;"><strong style="color:#29395C;">${tA('enableLabel', '對所有用戶開放地區廣告')}</strong><br><span style="font-size:12px; color:#888;">${tA('enableHint', '未開放時，只有管理員會在排行榜見到廣告預覽（標示「管理員預覽」）。')}</span></span>
           </label>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; max-width:720px;">
+            ${[[liveCount, tA('sumLive', '刊登中')], [soonCount, tA('sumSoon', '7 日內到期')], ['HK$' + paidThisMonth, tA('sumPaidMonth', '本月已收款')], ['HK$' + unpaidTotal, tA('sumUnpaid', '未收款')]].map(([n, l]) => `<div style="flex:1; min-width:120px; background:#F7FAFD; border:1px solid #E9EDF5; border-radius:10px; padding:8px 12px;"><div style="font-size:18px; font-weight:800; color:#29395C;">${n}</div><div style="font-size:12px; color:#6B7894;">${l}</div></div>`).join('')}
+          </div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin:16px 0 8px; max-width:720px;">
             <strong style="color:#29395C;">${tA('listTitle', '廣告列表')}</strong>
             <button class="btn btn-primary" style="padding:5px 14px; font-size:13px;" onclick="window.adminEditTutorAd(null)">${tA('add', '新增廣告')}</button>
@@ -3709,6 +3733,7 @@
     }
 
     let adminTutorAdRequests = [];
+    let adminTutorAdBilling = {};
     // v1.257.0：批准導師廣告申請——預先填好廣告表格，儲存廣告時一併標記申請已批准
     window.adminApproveTutorAdRequest = function(reqId) {
       const r = adminTutorAdRequests.find(x => x.id === reqId);
@@ -3769,6 +3794,15 @@
               ${img ? `<button type="button" class="btn btn-outline" style="padding:3px 10px; font-size:12px;" onclick="window.adminRemoveTutorAdImage()">${tA('removeImage', '移除圖片')}</button>` : ''}
             </div>
           </div>
+          <label style="font-size:13px;">${tA('fTutorUid', '連結導師 UID（可留空；填寫後學生可直接打開導師頁）')}<input id="ad-f-tutoruid" class="input-field" maxlength="128" value="${adEsc(a.tutorUid || '')}"></label>
+          <div style="border-top:1px dashed #D2D9E9; padding-top:10px; display:flex; flex-direction:column; gap:8px;">
+            <strong style="font-size:13px; color:#29395C;">${tA('billTitle', '收費記錄（只限管理員查看）')}</strong>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+              <label style="font-size:13px; flex:1; min-width:140px;">${tA('fFee', '收費（港幣）')}<input id="ad-f-fee" type="number" min="0" step="1" class="input-field" value="${adEsc(a.feeHkd != null ? a.feeHkd : '')}"></label>
+              <label style="font-size:13px; display:flex; align-items:center; gap:6px; padding-bottom:10px;"><input id="ad-f-paid" type="checkbox" ${a.paid ? 'checked' : ''}>${tA('fPaid', '已收款')}</label>
+            </div>
+            <label style="font-size:13px;">${tA('fBillNote', '備註（例如付款方式、單號）')}<input id="ad-f-billnote" class="input-field" maxlength="200" value="${adEsc(a.billNote || '')}"></label>
+          </div>
           <label style="font-size:13px; display:flex; align-items:center; gap:6px;"><input id="ad-f-active" type="checkbox" ${a.active !== false ? 'checked' : ''}>${tA('fActive', '刊登中（取消勾選即停用）')}</label>
           <div style="display:flex; gap:8px; justify-content:flex-end;">
             <button class="btn btn-outline" onclick="window.adminCancelTutorAd()">${window.t('common.cancel', '取消')}</button>
@@ -3787,12 +3821,24 @@
       a.startDate = document.getElementById('ad-f-start').value || '';
       a.endDate = document.getElementById('ad-f-end').value || '';
       a.active = document.getElementById('ad-f-active').checked;
+      a.tutorUid = (document.getElementById('ad-f-tutoruid').value || '').trim();
+      const feeRaw = document.getElementById('ad-f-fee').value;
+      a.feeHkd = feeRaw === '' ? null : Math.max(0, Math.floor(Number(feeRaw) || 0));
+      a.paid = document.getElementById('ad-f-paid').checked;
+      a.billNote = (document.getElementById('ad-f-billnote').value || '').trim();
       a.districts = Array.from(document.querySelectorAll('.admin-ad-district')).filter(x => x.checked).map(x => x.value);
       return a;
     }
 
     window.adminEditTutorAd = function(id) {
       adminTutorAdEditing = id ? Object.assign({}, adminTutorAdsList.find(x => x.id === id) || {}) : { active: true, districts: [] };
+      if (id && adminTutorAdBilling[id]) {
+        const b = adminTutorAdBilling[id];
+        adminTutorAdEditing.feeHkd = b.feeHkd != null ? b.feeHkd : null;
+        adminTutorAdEditing.paid = !!b.paid;
+        adminTutorAdEditing.billNote = b.note || '';
+        adminTutorAdEditing.paidAt = b.paidAt || null;
+      }
       renderAdminTutorAdForm();
       const box = document.getElementById('admin-tutorads-form');
       if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -3834,19 +3880,34 @@
         districts: a.districts, startDate: a.startDate, endDate: a.endDate, active: !!a.active,
         imageUrl: a.imageUrl || '', updatedAt: Date.now()
       };
-      if (a.tutorUid) data.tutorUid = a.tutorUid;
+      if (a.tutorUid && !/^[A-Za-z0-9]{10,128}$/.test(a.tutorUid)) { window.showToast(tA('badTutorUid', '導師 UID 格式不正確'), ''); return; }
+      data.tutorUid = a.tutorUid || '';
       const btn = document.getElementById('ad-f-save');
       if (btn) btn.disabled = true;
       try {
+        let adId = a.id;
         if (a.id) {
           await window.fs.updateDoc(window.fs.doc(window.db, 'tutorAds', a.id), data);
         } else {
           data.createdAt = Date.now();
           data.clicks = 0;
+          data.views = 0;
           const newRef = await window.fs.addDoc(window.fs.collection(window.db, 'tutorAds'), data);
+          adId = newRef.id;
           if (a.fromRequestId) {
             await window.fs.updateDoc(window.fs.doc(window.db, 'tutorAdRequests', a.fromRequestId), { status: 'approved', adId: newRef.id, reviewedAt: Date.now() });
           }
+        }
+        // 收費記錄：有填收費或者之前有記錄先寫入
+        if (a.feeHkd != null || adminTutorAdBilling[adId]) {
+          const prev = adminTutorAdBilling[adId] || {};
+          await window.fs.setDoc(window.fs.doc(window.db, 'tutorAdBilling', adId), {
+            feeHkd: a.feeHkd != null ? a.feeHkd : 0,
+            paid: !!a.paid,
+            paidAt: a.paid ? (prev.paid && prev.paidAt ? prev.paidAt : Date.now()) : null,
+            note: a.billNote || '',
+            updatedAt: Date.now(),
+          });
         }
         if (typeof window.logAdminAction === 'function') window.logAdminAction(a.id ? '修改廣告' : '新增廣告', { title: a.title, advertiser: a.advertiser });
         adminTutorAdEditing = null;
@@ -3864,6 +3925,7 @@
       if (!a || !confirm(tA('confirmDelete', '確定刪除此廣告？刪除後無法復原。'))) return;
       try {
         await window.fs.deleteDoc(window.fs.doc(window.db, 'tutorAds', id));
+        if (adminTutorAdBilling[id]) await window.fs.deleteDoc(window.fs.doc(window.db, 'tutorAdBilling', id)).catch(() => {});
         if (typeof window.logAdminAction === 'function') window.logAdminAction('刪除廣告', { title: a.title, advertiser: a.advertiser || '' });
         if (window.clearTutorAdsCache) window.clearTutorAdsCache();
         window.showToast(tA('deleted', '廣告已刪除'), '');

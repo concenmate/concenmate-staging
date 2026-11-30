@@ -3377,6 +3377,7 @@
     // 分區排行榜 → 揀選中的地區；校內排行榜 → 該校所在地區；學校總排行榜 → 全港廣告。
     // 廣告由超級管理員喺後台上載（tutorAds 集合）；總開關 admin_config/navVisibility.adsEnabled。
     let tutorAdsCache = null, tutorAdsCacheAt = 0;
+    const tutorAdViewCounted = new Set();
     async function loadActiveTutorAds() {
       if (tutorAdsCache && Date.now() - tutorAdsCacheAt < 10 * 60 * 1000) return tutorAdsCache;
       const snap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAds'), window.fs.where('active', '==', true)));
@@ -3415,6 +3416,7 @@
       slot.innerHTML = shown.map(a => {
         const img = safeImgSrc(a.imageUrl);
         const hasLink = /^https:\/\/[^\s"'<>`]+$/i.test(a.linkUrl || '');
+        const hasTutor = /^[A-Za-z0-9]{10,128}$/.test(a.tutorUid || '');
         return `<div style="display:flex; gap:12px; align-items:flex-start; background:#fff; border:1px solid var(--brand-200); border-radius:12px; padding:10px 12px;">
           ${img ? `<img src="${img}" alt="" loading="lazy" style="width:72px; height:72px; object-fit:cover; border-radius:8px; flex-shrink:0;">` : ''}
           <div style="flex:1; min-width:0;">
@@ -3425,15 +3427,32 @@
             <div style="font-weight:bold; font-size:14px; color:var(--brand-800);">${escapeHtml(a.title || '')}</div>
             ${a.body ? `<div style="font-size:13px; color:#555; line-height:1.6; margin-top:2px;">${escapeHtml(a.body)}</div>` : ''}
             ${a.contact ? `<div style="font-size:12px; color:#777; margin-top:4px;">${escapeHtml(a.contact)}</div>` : ''}
-            ${hasLink ? `<button type="button" class="btn btn-outline" style="margin-top:6px; padding:4px 12px; font-size:13px;" onclick="window.openTutorAd(${jsArg(a.id)})">${escapeHtml(window.t('ads.learnMore', '了解更多'))}</button>` : ''}
+            ${(hasLink || hasTutor) ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+              ${hasTutor ? `<button type="button" class="btn btn-outline" style="padding:4px 12px; font-size:13px;" onclick="window.openTutorAd(${jsArg(a.id)}, 'tutor')">${escapeHtml(window.t('ads.viewTutor', '查看導師'))}</button>` : ''}
+              ${hasLink ? `<button type="button" class="btn btn-outline" style="padding:4px 12px; font-size:13px;" onclick="window.openTutorAd(${jsArg(a.id)})">${escapeHtml(window.t('ads.learnMore', '了解更多'))}</button>` : ''}
+            </div>` : ''}
           </div>
         </div>`;
       }).join('');
+      // v1.259.0：曝光次數——開放後每個分頁每個廣告只計一次（只係加 1，唔記錄邊個睇）
+      if (window.tutorAdsEnabled) {
+        shown.forEach(a => {
+          if (tutorAdViewCounted.has(a.id)) return;
+          tutorAdViewCounted.add(a.id);
+          window.fs.updateDoc(window.fs.doc(window.db, 'tutorAds', a.id), { views: window.fs.increment(1) }).catch(() => {});
+        });
+      }
     };
-    window.openTutorAd = function(adId) {
+    window.openTutorAd = function(adId, target) {
       const ad = (tutorAdsCache || []).find(a => a.id === adId);
-      if (!ad || !/^https:\/\/[^\s"'<>`]+$/i.test(ad.linkUrl || '')) return;
-      window.open(ad.linkUrl, '_blank', 'noopener');
+      if (!ad) return;
+      if (target === 'tutor') {
+        if (!/^[A-Za-z0-9]{10,128}$/.test(ad.tutorUid || '')) return;
+        if (typeof window.switchTab === 'function') window.switchTab('tutor-view', null, ad.tutorUid);
+      } else {
+        if (!/^https:\/\/[^\s"'<>`]+$/i.test(ad.linkUrl || '')) return;
+        window.open(ad.linkUrl, '_blank', 'noopener');
+      }
       // 點擊次數（只係加 1，唔記錄邊個撳）
       if (window.tutorAdsEnabled) {
         window.fs.updateDoc(window.fs.doc(window.db, 'tutorAds', adId), { clicks: window.fs.increment(1) }).catch(() => {});

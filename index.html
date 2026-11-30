@@ -6,7 +6,7 @@
        打開檔案唔使拉就見到，方便快速核對版本）
        ======================================== -->
   <script>
-    window.APP_VERSION = "v1.258.0"; // 每次推送 GitHub 前，喺呢度改版號
+    window.APP_VERSION = "v1.259.0"; // 每次推送 GitHub 前，喺呢度改版號
   </script>
 
   <!-- v1.227.8：全站確認／輸入視窗，取代瀏覽器原生 confirm()／prompt()，外觀同資訊卡一致。
@@ -3022,9 +3022,75 @@
         </section>
 
         <section id="tab-tutor-materials" class="tab-content">
-          <div class="card" style="background: linear-gradient(135deg, #E9EDF5, #D9C9B5); color:#29395C;">
-            <h2 data-i18n="nav.tutorMaterials" style="font-size:18px; font-weight:bold;">管理教材</h2>
-            <p data-i18n="html.s13" style="font-size:13px; color:#3F5585; margin-top:4px;">管理您的科目、課題分類，以及上架給學生購買的 PDF 筆記</p>
+          <!-- v1.259.0：管理教材重新排版——頁首加數據列；科目做分頁列，課題放左邊欄，教材放右邊 -->
+          <style>
+            .tm-head { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; background:linear-gradient(135deg, #E9EDF5, #D9C9B5); color:#29395C; }
+            .tm-stats { display:flex; gap:10px; flex-wrap:wrap; }
+            .tm-stat { background:rgba(255,255,255,0.72); border-radius:12px; padding:8px 14px; min-width:92px; }
+            .tm-stat-num { font-size:20px; font-weight:800; color:var(--brand-800); line-height:1.2; }
+            .tm-stat-label { font-size:12px; color:#5A6A8A; margin-top:2px; }
+            .tm-shell { padding:0 !important; overflow:hidden; }
+            .tm-subject-bar { display:flex; align-items:center; gap:12px; padding:14px 18px 0; border-bottom:1px solid var(--brand-200); flex-wrap:wrap; }
+            .tm-label { font-size:12px; font-weight:700; color:#7A8499; letter-spacing:0.5px; padding-bottom:12px; }
+            .tm-subject-tabs { display:flex; gap:4px; flex:1; flex-wrap:wrap; min-width:0; }
+            .tm-subject-tab { white-space:nowrap; flex-shrink:0; background:none; border:none; border-bottom:3px solid transparent; padding:6px 12px 10px; font-size:14px; font-weight:600; color:#6B7894; cursor:pointer; font-family:inherit; }
+            .tm-subject-tab:hover { color:var(--brand-700); }
+            .tm-subject-tab.active { color:var(--brand-800); border-bottom-color:var(--brand-500); }
+            .tm-subject-actions { display:flex; gap:8px; align-items:center; padding-bottom:10px; }
+            .tm-btn-sm { font-size:13px !important; padding:6px 12px !important; }
+            .tm-link-danger { background:none; border:none; color:#B4554B; font-size:12px; cursor:pointer; padding:4px 6px; font-family:inherit; }
+            .tm-link-danger:hover { text-decoration:underline; }
+            .tm-body { display:grid; grid-template-columns:220px 1fr; min-height:320px; }
+            .tm-topics { border-right:1px solid var(--brand-200); background:var(--brand-50); padding:14px 12px; }
+            .tm-col-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+            .tm-col-title { font-size:12px; font-weight:700; color:#7A8499; letter-spacing:0.5px; }
+            .tm-add-topic { background:none; border:1px dashed var(--brand-300); color:var(--brand-600); border-radius:8px; font-size:12px; padding:4px 8px; cursor:pointer; font-family:inherit; }
+            .tm-add-topic:hover { background:#fff; }
+            .tm-topic-list { display:flex; flex-direction:column; gap:4px; }
+            .tm-topic-item { text-align:left; background:none; border:none; border-left:3px solid transparent; border-radius:0 8px 8px 0; padding:9px 10px; font-size:14px; color:#4A5670; cursor:pointer; font-family:inherit; }
+            .tm-topic-item:hover { background:#fff; }
+            .tm-topic-item.active { background:#fff; border-left-color:var(--brand-500); color:var(--brand-800); font-weight:700; box-shadow:0 1px 3px rgba(41,57,92,0.08); }
+            .tm-notes { padding:16px 18px; min-width:0; }
+            .tm-notes-title { font-size:17px; font-weight:800; color:var(--brand-800); }
+            .tm-notes-sub { font-size:12px; color:#7A8499; margin-top:2px; }
+            .tm-placeholder { padding:40px 20px; text-align:center; color:#8A93A6; font-size:14px; }
+            .tm-note-card { border:1px solid var(--brand-200); border-radius:12px; background:#fff; overflow:hidden; display:flex; flex-direction:column; }
+            .tm-note-card:hover { box-shadow:0 4px 14px rgba(41,57,92,0.10); }
+            .tm-note-thumb { position:relative; width:100%; aspect-ratio:4/3; background:#EEF3FA; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+            .tm-note-pill { position:absolute; top:8px; left:8px; font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px; background:#fff; color:#6B7894; box-shadow:0 1px 3px rgba(0,0,0,0.12); }
+            .tm-note-pill.published { background:var(--brand-500); color:#fff; }
+            .tm-note-pill.awaiting_preview_selection { background:#F4E3B5; color:#7A5A12; }
+            .tm-note-pill.delisted, .tm-note-pill.removed { background:#F3DCD9; color:#8A2F2F; }
+            .tm-note-drag { position:absolute; top:6px; right:8px; color:#9AA3B5; font-size:16px; }
+            .tm-note-body { padding:10px 12px 12px; display:flex; flex-direction:column; gap:4px; flex:1; }
+            .tm-note-title { font-weight:700; font-size:14px; color:var(--brand-800); }
+            .tm-note-desc { font-size:12px; color:#7A8499; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+            .tm-note-row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-top:2px; }
+            .tm-note-price { font-size:16px; font-weight:800; color:var(--brand-600); }
+            .tm-note-meta { font-size:12px; color:#8A93A6; }
+            .tm-note-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid #EEF1F6; }
+            .tm-note-actions .btn { font-size:12px; padding:4px 8px; }
+            @media (max-width: 760px) {
+              .tm-body { grid-template-columns:1fr; }
+              .tm-topics { border-right:none; border-bottom:1px solid var(--brand-200); }
+              .tm-topic-list { flex-direction:row; flex-wrap:wrap; }
+              .tm-topic-item { border-left:none; border-bottom:3px solid transparent; border-radius:8px 8px 0 0; }
+              .tm-topic-item.active { border-bottom-color:var(--brand-500); }
+              .tm-subject-bar { flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:4px; padding:12px 14px 0; }
+              .tm-label { padding-bottom:0; }
+              .tm-subject-tabs { flex-wrap:nowrap; overflow-x:auto; }
+              .tm-subject-actions { justify-content:flex-end; }
+              .tm-stats { display:grid; grid-template-columns:1fr 1fr; width:100%; }
+              .tm-note-thumb { aspect-ratio:auto; height:150px; }
+              .tm-notes { padding:14px; }
+            }
+          </style>
+          <div class="card tm-head">
+            <div>
+              <h2 data-i18n="nav.tutorMaterials" style="font-size:18px; font-weight:bold;">管理教材</h2>
+              <p data-i18n="html.s13" style="font-size:13px; color:#3F5585; margin-top:4px;">管理您的科目、課題分類，以及上架給學生購買的 PDF 筆記</p>
+            </div>
+            <div id="tutor-mat-stats" class="tm-stats"></div>
           </div>
 
           <!-- 未批核／被拒嗰陣顯示（role !== 'tutor'），內容由
@@ -3033,35 +3099,39 @@
 
           <!-- 已批核（role === 'tutor'）先顯示嘅正式管理介面 -->
           <div id="tutor-materials-approved-panel" style="display:none;">
-            <div class="card">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h3 data-i18n="html.s14" style="font-size:15px; font-weight:bold; color:var(--brand-800);">我的科目</h3>
-                <div style="display:flex; gap:6px;">
-                  <button data-i18n="html.s15" class="btn btn-outline" type="button" style="font-size:12px; padding:5px 9px; color:#c0392b; border-color:#e0b0b0;" onclick="window.deleteTutorSubject(window.getSelectedTutorSubjectId())">刪除目前科目</button>
-                  <button data-i18n="html.s16" class="btn btn-outline" type="button" style="font-size:13px; padding:5px 10px;" onclick="window.openTutorAddSubjectModal()">＋ 新增科目</button>
+            <div class="card tm-shell">
+              <div class="tm-subject-bar">
+                <div class="tm-label" data-i18n="html.s14">我的科目</div>
+                <div id="tutor-subject-tabs" class="tm-subject-tabs"></div>
+                <div class="tm-subject-actions">
+                  <button data-i18n="html.s15" class="tm-link-danger" type="button" onclick="window.deleteTutorSubject(window.getSelectedTutorSubjectId())">刪除目前科目</button>
+                  <button data-i18n="html.s16" class="btn btn-outline tm-btn-sm" type="button" onclick="window.openTutorAddSubjectModal()">＋ 新增科目</button>
                 </div>
               </div>
-              <div id="tutor-subject-tabs" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-            </div>
-
-            <div class="card" id="tutor-topics-card" style="display:none;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h3 data-i18n="html.s17" style="font-size:15px; font-weight:bold; color:var(--brand-800);">課題</h3>
-                <div style="display:flex; gap:6px;">
-                  <button data-i18n="html.s18" class="btn btn-outline" type="button" style="font-size:12px; padding:5px 9px; color:#c0392b; border-color:#e0b0b0;" onclick="window.deleteTutorTopic(window.getSelectedTutorTopicId())">刪除目前課題</button>
-                  <button data-i18n="html.s19" class="btn btn-outline" type="button" style="font-size:13px; padding:5px 10px;" onclick="window.promptCreateTutorTopic()">＋ 新增課題</button>
+              <div class="tm-body">
+                <div id="tutor-topics-card" class="tm-topics" style="display:none;">
+                  <div class="tm-col-head">
+                    <span class="tm-col-title" data-i18n="html.s17">課題</span>
+                    <button data-i18n="html.s19" class="tm-add-topic" type="button" onclick="window.promptCreateTutorTopic()">＋ 新增課題</button>
+                  </div>
+                  <div id="tutor-topic-tabs" class="tm-topic-list"></div>
+                </div>
+                <div id="tutor-notes-placeholder" class="tm-placeholder" style="display:none;"></div>
+                <div id="tutor-notes-card" class="tm-notes" style="display:none;">
+                  <div class="tm-col-head">
+                    <div style="min-width:0;">
+                      <div id="tutor-notes-heading" class="tm-notes-title"></div>
+                      <div id="tutor-notes-count" class="tm-notes-sub"></div>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+                      <button data-i18n="tutorMat.deleteTopic" class="tm-link-danger" type="button" onclick="window.deleteTutorTopic(window.getSelectedTutorTopicId())">刪除此課題</button>
+                      <button data-i18n="html.s21" class="btn btn-primary tm-btn-sm" type="button" onclick="window.openTutorNoteUploadForm()">上傳教材</button>
+                    </div>
+                  </div>
+                  <div id="tutor-note-upload-panel" style="display:none; background:var(--brand-50); border:1px solid var(--brand-200); border-radius:10px; padding:12px; margin-bottom:12px;"></div>
+                  <div id="tutor-notes-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px;"></div>
                 </div>
               </div>
-              <div id="tutor-topic-tabs" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-            </div>
-
-            <div class="card" id="tutor-notes-card" style="display:none;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h3 data-i18n="html.s20" style="font-size:15px; font-weight:bold; color:var(--brand-800);">教材</h3>
-                <button data-i18n="html.s21" class="btn btn-primary" type="button" style="font-size:13px; padding:5px 10px;" onclick="window.openTutorNoteUploadForm()">上傳教材</button>
-              </div>
-              <div id="tutor-note-upload-panel" style="display:none; background:var(--brand-50); border:1px solid var(--brand-200); border-radius:10px; padding:12px; margin-bottom:12px;"></div>
-              <div id="tutor-notes-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px;"></div>
             </div>
           </div>
         </section>
@@ -4911,14 +4981,14 @@
   })();
   </script>
 
-  <script src="js/i18n.js?v=1.258.0"></script>
+  <script src="js/i18n.js?v=1.259.0"></script>
 
-  <script src="js/app-features.js?v=1.258.0"></script>
+  <script src="js/app-features.js?v=1.259.0"></script>
 
-  <script type="module" src="js/app-core.js?v=1.258.0"></script>
+  <script type="module" src="js/app-core.js?v=1.259.0"></script>
 
-  <script src="js/room-video.js?v=1.258.0"></script>
-  <script src="js/stream.js?v=1.258.0"></script>
+  <script src="js/room-video.js?v=1.259.0"></script>
+  <script src="js/stream.js?v=1.259.0"></script>
   <!-- 房主退出房間選擇彈窗 -->
   <div class="modal-backdrop" id="modal-host-leave" style="display:none;">
     <div class="modal-box" style="text-align:center;">
@@ -5197,7 +5267,7 @@
   </div>
 
   <!-- v1.244.0：管理後台（admin-panel.js）改為管理員先載入，見 site-config.js -->
-  <script src="js/site-config.js?v=1.258.0"></script>
+  <script src="js/site-config.js?v=1.259.0"></script>
   <!-- pdf.js：導師教材嘅 PDF 預覽（整份文件／學生視角）同教材卡嘅第一頁
        縮圖，都用呢個 library 自己畫落 <canvas>，唔再靠瀏覽器內建嘅PDF
        viewer（手機Safari個內建viewer塞喺iframe度揭唔到第二頁）。淨係
@@ -5224,7 +5294,7 @@
       return window._pdfJsLoading;
     };
   </script>
-  <script src="js/tutor-panel.js?v=1.258.0"></script>
+  <script src="js/tutor-panel.js?v=1.259.0"></script>
 
 </body>
 </html>
