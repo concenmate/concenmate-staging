@@ -742,6 +742,10 @@ window.applyRoleBasedSidebar = function() {
     renderTutorSubjectTabsUI();
     document.getElementById('tutor-topics-card').style.display = 'block';
     document.getElementById('tutor-notes-card').style.display = 'none';
+    // v1.258.0：切換科目時即刻清走上一科嘅課題，等新資料讀到先顯示（唔會閃舊內容）
+    tutorTopics = [];
+    const topicTabs = document.getElementById('tutor-topic-tabs');
+    if (topicTabs) topicTabs.innerHTML = '<p style="font-size:13px; color:#999;">' + window.t('qa.loading', '載入中…') + '</p>';
     loadTutorTopics(subjectId);
   };
 
