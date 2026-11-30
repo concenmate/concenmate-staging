@@ -204,6 +204,10 @@ window.applyRoleBasedSidebar = function() {
     if (previewNote) previewNote.style.display = isSelfPreview ? '' : 'none';
     const metaEl = document.getElementById('tutorview-meta');
     if (metaEl) metaEl.innerHTML = '';
+    const badgeEl = document.getElementById('tutorview-badge');
+    const subtitleEl = document.getElementById('tutorview-subtitle');
+    if (badgeEl) badgeEl.innerHTML = '';
+    if (subtitleEl) subtitleEl.textContent = '';
     // v1.257.1：預先喺背景載入 PDF 顯示元件，撳「預覽」時唔使再等
     if (typeof window.ensurePdfJs === 'function') window.ensurePdfJs().catch(() => {});
 
@@ -234,15 +238,25 @@ window.applyRoleBasedSidebar = function() {
           .map((s) => `<span class="tag" style="background:#F6F7FB; color:#29395C;">${escapeHtmlLocal(window.translateSubjectName ? window.translateSubjectName(s) : s)}</span>`)
           .join('');
       }
+      // v1.257.3：已核實標記放喺名稱旁邊；性別及學歷放喺名稱下面；其餘資料用資料格顯示
+      if (badgeEl && t.instagramVerified === true) {
+        badgeEl.innerHTML = `<span style="display:inline-block; font-size:12px; padding:2px 10px; border-radius:99px; background:var(--brand-100); color:var(--brand-800);">${window.t('tutorview.igVerifiedBadge', '✓ 已核實導師身份')}</span>`;
+      }
+      if (subtitleEl) {
+        const g = t.gender === 'male' ? window.t('reg.genderMale', '男') : (t.gender === 'female' ? window.t('reg.genderFemale', '女') : '');
+        const edu = t.school ? `${t.school}${t.major ? '（' + t.major + '）' : ''}` : '';
+        subtitleEl.textContent = [g, edu].filter(Boolean).join(' · ');
+      }
       if (metaEl) {
-        // v1.257.0：導師自願公開的聯絡方式＋安全提示
-        metaEl.innerHTML = tutorMetaHtml(t) + (t.instagramVerified === true ? `
-          <div style="margin-top:6px;"><span style="display:inline-block; font-size:12px; padding:2px 10px; border-radius:99px; background:var(--brand-100); color:var(--brand-800);">${window.t('tutorview.igVerifiedBadge', '✓ 已核實導師身份')}</span>${t.publicInstagram ? ` <a href="https://www.instagram.com/${encodeURIComponent(t.publicInstagram)}/" target="_blank" rel="noopener" style="font-size:13px; margin-left:6px;">Instagram：@${escapeHtmlLocal(t.publicInstagram)}</a>` : ''}</div>` : '') + (t.publicContact ? `
-          <div style="margin-top:10px; background:#F5F7F8; border-radius:10px; padding:10px 12px; text-align:left;">
-            <div style="font-size:13px; font-weight:bold; color:var(--brand-800);">${window.t('tutorview.phoneTitle', '聯絡電話')}</div>
-            <div style="font-size:14px; color:#333; margin-top:2px; word-break:break-all;">${escapeHtmlLocal(t.publicContact)}</div>
-            <div style="font-size:12px; color:#8A90A0; margin-top:6px; line-height:1.6;">${window.t('tutorview.contactSafety', '未滿 18 歲的同學，請在家長或監護人同意下聯絡導師。補習安排及收費由導師與學生自行商討，書伴不參與。')}</div>
-          </div>` : '');
+        const cell = (label, valueHtml) => `<div style="background:#F5F7F8; border-radius:10px; padding:8px 12px;"><div style="font-size:12px; color:#6B7894;">${label}</div><div style="font-size:14px; color:#29395C; margin-top:2px; word-break:break-all;">${valueHtml}</div></div>`;
+        const dists = (t.districts || []).map((d) => window.translateDistrictName ? window.translateDistrictName(d) : d);
+        const cells = [];
+        if (dists.length) cells.push(cell(window.t('tutorview.cellDistricts', '任教區域'), escapeHtmlLocal(dists.join('、'))));
+        cells.push(cell(window.t('tutorview.cellOnline', '網課'), t.teachOnline ? window.t('reg.onlineYes', '會') : window.t('reg.onlineNo', '不會')));
+        if (t.publicContact) cells.push(cell(window.t('tutorview.phoneTitle', '聯絡電話'), escapeHtmlLocal(t.publicContact)));
+        if (t.publicInstagram) cells.push(cell('Instagram', `<a href="https://www.instagram.com/${encodeURIComponent(t.publicInstagram)}/" target="_blank" rel="noopener">@${escapeHtmlLocal(t.publicInstagram)}</a>`));
+        metaEl.innerHTML = `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px;">${cells.join('')}</div>`
+          + ((t.publicContact || t.publicInstagram) ? `<p style="font-size:12px; color:#8A90A0; margin-top:8px; line-height:1.6;">${window.t('tutorview.contactSafety', '未滿 18 歲的同學，請在家長或監護人同意下聯絡導師。補習安排及收費由導師與學生自行商討，書伴不參與。')}</p>` : '');
       }
       if (!isSelfPreview) {
         countOnce('t:' + uid, () => window.fs.updateDoc(window.fs.doc(window.db, 'tutors', uid), { profileViews: window.fs.increment(1) }).catch(() => {}));

@@ -2010,6 +2010,8 @@
     'srv.e145': { 'zh-Hant': '請輸入正確的電話號碼', 'en': 'Please enter a valid phone number', 'yue': '請輸入正確嘅電話號碼' },
     'tutorProf.igHint2': { 'zh-Hant': '更改 Instagram ID 後需要重新核實，核實前不會影響你的導師身份。', 'en': 'If you change your Instagram ID it will need to be verified again; this does not affect your tutor status.', 'yue': '改咗 Instagram ID 就要重新核實，核實前唔會影響你嘅導師身份。' },
     'tutorProf.showIg': { 'zh-Hant': '在導師頁公開我的 Instagram ID（核實後才會顯示）', 'en': 'Show my Instagram ID on my tutor page (shown only after verification)', 'yue': '喺導師頁公開我嘅 Instagram ID（核實之後先會顯示）' },
+    'tutorview.cellDistricts': { 'zh-Hant': '任教區域', 'en': 'Districts', 'yue': '任教區域' },
+    'tutorview.cellOnline': { 'zh-Hant': '網課', 'en': 'Online lessons', 'yue': '網課' },
     'reg.idTutor': { 'zh-Hant': '導師', 'en': 'Tutor', 'yue': '導師' },
     'reg.idTutorHint': { 'zh-Hant': '需要管理員審批', 'en': 'Needs admin approval', 'yue': '要管理員審批' },
     'reg.step3Title': { 'zh-Hant': '基本資料', 'en': 'Basic information', 'yue': '基本資料' },
