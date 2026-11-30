@@ -317,7 +317,9 @@ window.applyRoleBasedSidebar = function() {
       return;
     }
 
-    listContainer.innerHTML = filtered.map((t) => {
+    // v1.259.0：導師列表中間插入廣告格（第 3 位導師之後，之後每 8 位一格）
+    const adPos = typeof window.adSlotPositions === 'function' ? window.adSlotPositions(filtered.length, 3, 8) : [];
+    listContainer.innerHTML = filtered.map((t, idx) => {
       const uid = t.uid;
       const subjectsHtml = (t.subjectsIntended || [])
         .map((s) => `<span class="tag" style="background:#F6F7FB; color:#29395C; margin-right:4px;">${escapeHtmlLocal(window.translateSubjectName ? window.translateSubjectName(s) : s)}</span>`)
@@ -344,8 +346,9 @@ window.applyRoleBasedSidebar = function() {
           ${subjectsHtml ? `<div style="margin-top:8px;">${subjectsHtml}</div>` : ''}
           ${tutorMetaHtml(t, true) ? `<div style="margin-top:6px; font-size:12px; color:#6B7894;">${tutorMetaHtml(t, true)}</div>` : ''}
         </div>
-      `;
+      ` + (adPos.includes(idx + 1) ? '<div class="card cm-ad-slot" data-placement="tutorDirectory" style="display:none;"></div>' : '');
     }).join('');
+    if (adPos.length && typeof window.fillAdSlots === 'function') window.fillAdSlots(listContainer);
   }
 
   // ===================== 分頁入口 =====================
@@ -417,17 +420,60 @@ window.applyRoleBasedSidebar = function() {
   };
 
   // ===================== v1.255.0：導師檔案（導師自行修改公開資料） =====================
+  // v1.259.0：導師檔案右邊的即時預覽卡（只讀取表格欄位，不會寫入任何資料）
+  function renderTutorProfileLivePreview(t, igVerified) {
+    const box = document.getElementById('tp-live-preview');
+    if (!box) return;
+    const val = (id) => (document.getElementById(id) ? document.getElementById(id).value : '');
+    const name = val('tp-name').trim() || window.t('tutorview.defaultName', '導師');
+    const bio = val('tp-bio').trim();
+    const countEl = document.getElementById('tp-bio-count');
+    if (countEl) countEl.textContent = bio.length + ' / 300';
+    const subjects = val('tp-subjects').split('、').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+    const dists = val('tp-districts').split('、').map((x) => x.trim()).filter(Boolean).map((d) => window.translateDistrictName ? window.translateDistrictName(d) : d);
+    const online = val('tp-online') === 'yes';
+    const phone = val('tp-contact').trim();
+    const ig = val('tp-ig').trim().replace(/^@/, '');
+    const showIg = !!(document.getElementById('tp-show-ig') && document.getElementById('tp-show-ig').checked);
+    const g = t.gender === 'male' ? window.t('reg.genderMale', '男') : (t.gender === 'female' ? window.t('reg.genderFemale', '女') : '');
+    const edu = t.school ? `${t.school}${t.major ? '（' + t.major + '）' : ''}` : '';
+    const u = window.currentUser || {};
+    const avatar = u.avatarBase64 && /^data:image\//.test(u.avatarBase64)
+      ? `<img src="${u.avatarBase64}" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">`
+      : escapeHtmlLocal(name.slice(0, 1));
+    const row = (label, value) => `<div class="tp-pv-row"><span>${label}</span><b>${value}</b></div>`;
+    const igValue = !showIg ? window.t('tutorProf.pvIgHidden', '不公開')
+      : (igVerified ? '@' + escapeHtmlLocal(ig) : window.t('tutorProf.pvIgAfterVerify', '核實後顯示'));
+    box.innerHTML = `
+      <div class="tp-pv-head">
+        <div class="tp-pv-avatar">${avatar}</div>
+        <div style="min-width:0;">
+          <div class="tp-pv-name">${escapeHtmlLocal(name)}</div>
+          ${igVerified ? `<span class="tp-pill ok" style="margin:2px 0 0;">${window.t('tutorview.igVerifiedBadge', '✓ 已核實導師身份')}</span>` : ''}
+          ${[g, edu].filter(Boolean).length ? `<div class="tp-pv-sub">${escapeHtmlLocal([g, edu].filter(Boolean).join(' · '))}</div>` : ''}
+        </div>
+      </div>
+      ${subjects.length ? `<div class="tp-pv-tags">${subjects.map((x) => `<span class="tag" style="background:#F6F7FB; color:#29395C;">${escapeHtmlLocal(window.translateSubjectName ? window.translateSubjectName(x) : x)}</span>`).join('')}</div>` : ''}
+      ${bio ? `<div class="tp-pv-bio">${escapeHtmlLocal(bio)}</div>` : `<div class="tp-pv-bio" style="color:#A0A7B5;">${window.t('tutorProf.pvNoBio', '未填寫自我介紹')}</div>`}
+      <div class="tp-pv-rows">
+        ${row(window.t('tutorview.cellDistricts', '任教區域'), dists.length ? escapeHtmlLocal(dists.join('、')) : '—')}
+        ${row(window.t('tutorview.cellOnline', '網課'), online ? window.t('reg.onlineYes', '會') : window.t('reg.onlineNo', '不會'))}
+        ${row(window.t('tutorview.phoneTitle', '聯絡電話'), phone ? escapeHtmlLocal(phone) : window.t('tutorProf.pvIgHidden', '不公開'))}
+        ${row('Instagram', igValue)}
+      </div>`;
+  }
+
   window.renderTutorProfileTab = async function() {
     const panel = document.getElementById('tutor-profile-panel');
     if (!panel || !window.currentUser || !window.db || !window.fs) return;
     if (window.currentUser.role !== 'tutor') {
-      panel.innerHTML = `<div style="text-align:center; padding:24px 12px;">
+      panel.innerHTML = `<div class="card" style="text-align:center; padding:24px 12px;">
         <p style="font-size:14px; color:#666;">${window.t('tutorProf.notApproved', '導師申請批准後，即可在這裡編輯導師檔案。')}</p>
         <button class="btn btn-outline" type="button" style="margin-top:10px;" onclick="window.switchTab('tutor-materials')">${window.t('tutorProf.viewProgress', '查看申請進度')}</button>
       </div>`;
       return;
     }
-    panel.innerHTML = '<p style="text-align:center; color:#999; padding:20px;">' + window.t('tutorProf.loading', '載入中…') + '</p>';
+    panel.innerHTML = '<div class="card"><p style="text-align:center; color:#999; padding:20px;">' + window.t('tutorProf.loading', '載入中…') + '</p></div>';
     let t = {}, app = {};
     try {
       const [tSnap, aSnap] = await Promise.all([
@@ -437,68 +483,100 @@ window.applyRoleBasedSidebar = function() {
       t = tSnap.exists() ? tSnap.data() : {};
       app = aSnap.exists() ? aSnap.data() : {};
     } catch (err) {
-      panel.innerHTML = `<p style="text-align:center; color:#c0392b; font-size:13px;">${window.t('tutorProf.loadFailed', '載入導師檔案失敗：')}${escapeHtmlLocal(err.message || err)}</p>`;
+      panel.innerHTML = `<p class="card" style="text-align:center; color:#c0392b; font-size:13px;">${window.t('tutorProf.loadFailed', '載入導師檔案失敗：')}${escapeHtmlLocal(err.message || err)}</p>`;
       return;
     }
-    const L = 'style="font-size:13px; font-weight:bold; color:#555;"';
+    // v1.259.0：導師檔案重新排版——左邊分組填寫（公開資料／任教資料／聯絡方式），
+    // 右邊即時預覽學生會看到的導師卡，下面是不可自行更改的帳戶資料
+    const L = 'class="tp-label"';
     const igVerified = app.instagramVerified === true;
     const genderText = t.gender === 'male' ? window.t('reg.genderMale', '男') : (t.gender === 'female' ? window.t('reg.genderFemale', '女') : '—');
     const eduText = t.school ? `${escapeHtmlLocal(t.school)}（${escapeHtmlLocal(t.major || '—')}，${t.eduStatus === 'graduated' ? window.t('reg.eduGraduated', '已畢業') : window.t('reg.eduStudying', '就讀中')}）` : '—';
+    const sec = (title, hint, body) => `<div class="card tp-sec"><div class="tp-sec-title">${title}</div>${hint ? `<div class="tp-sec-hint">${hint}</div>` : ''}<div class="tp-sec-body">${body}</div></div>`;
     panel.innerHTML = `
-      <div style="display:flex; flex-direction:column; gap:14px; max-width:560px;">
-        <div>
-          <label ${L}>${window.t('reg.tutorNameLabel', '導師稱呼 *')}</label>
-          <input type="text" id="tp-name" class="input-field" maxlength="30" value="${escapeHtmlLocal(t.displayName || '')}">
+      <div class="tp-grid">
+        <div class="tp-main">
+          ${sec(window.t('tutorProf.secPublic', '公開資料'), window.t('tutorProf.secPublicHint', '學生在導師名錄及導師頁會看到這些內容。'), `
+            <div>
+              <label ${L}>${window.t('reg.tutorNameLabel', '導師稱呼 *')}</label>
+              <input type="text" id="tp-name" class="input-field" maxlength="30" value="${escapeHtmlLocal(t.displayName || '')}">
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:baseline;"><label ${L}>${window.t('tutorProf.bioLabel', '自我介紹')}</label><span id="tp-bio-count" class="tp-count"></span></div>
+              <textarea id="tp-bio" class="input-field" rows="4" maxlength="300" placeholder="${escapeHtmlLocal(window.t('tutorProf.bioPlaceholder', '簡單介紹你的教學經驗及風格（最多 300 字）'))}">${escapeHtmlLocal(t.bio || '')}</textarea>
+            </div>`)}
+          ${sec(window.t('tutorProf.secTeach', '任教資料'), '', `
+            <div>
+              <label ${L}>${window.t('reg.tutorSubjectsLabel', '任教學科 *（最多 3 項）')}</label>
+              <div id="tp-subjects-picker"></div>
+              <input type="hidden" id="tp-subjects" value="${escapeHtmlLocal((t.subjectsIntended || []).join('、'))}">
+            </div>
+            <div>
+              <label ${L}>${window.t('reg.tutorDistrictsLabel', '任教區域（可選多區）')}</label>
+              <div id="tp-districts-picker"></div>
+              <input type="hidden" id="tp-districts" value="${escapeHtmlLocal((t.districts || []).join('、'))}">
+            </div>
+            <div>
+              <label ${L}>${window.t('reg.tutorOnlineLabel', '會否教授網課 *')}</label>
+              <input type="hidden" id="tp-online" value="${t.teachOnline ? 'yes' : 'no'}">
+              <div class="tp-seg" id="tp-online-seg">
+                <button type="button" data-v="yes" class="${t.teachOnline ? 'active' : ''}">${window.t('reg.onlineYes', '會')}</button>
+                <button type="button" data-v="no" class="${t.teachOnline ? '' : 'active'}">${window.t('reg.onlineNo', '不會')}</button>
+              </div>
+            </div>`)}
+          ${sec(window.t('tutorProf.secContact', '聯絡方式'), window.t('tutorProf.secContactHint', '只會公開你選擇公開的資料。'), `
+            <div>
+              <label ${L}>Instagram ID *
+                <span class="tp-pill ${igVerified ? 'ok' : 'wait'}">${igVerified ? window.t('tutorProf.igVerified', '已核實') : window.t('tutorProf.igPending', '待核實')}</span>
+              </label>
+              <div class="tp-prefix-wrap"><span class="tp-prefix">@</span><input type="text" id="tp-ig" class="input-field" maxlength="31" autocapitalize="none" autocorrect="off" spellcheck="false" value="${escapeHtmlLocal(app.instagram || '')}"></div>
+              <p class="tp-hint">${window.t('tutorProf.igHint2', '更改 Instagram ID 後需要重新核實，核實前不會影響你的導師身份。')}</p>
+              <label class="tp-check">
+                <input type="checkbox" id="tp-show-ig" ${t.showInstagram === true ? 'checked' : ''}>
+                <span>${window.t('tutorProf.showIg', '在導師頁公開我的 Instagram ID（核實後才會顯示）')}</span>
+              </label>
+            </div>
+            <div>
+              <label ${L}>${window.t('tutorProf.phoneLabel', '公開聯絡電話（可留空）')}</label>
+              <input type="tel" id="tp-contact" class="input-field" inputmode="tel" maxlength="16" value="${escapeHtmlLocal(t.publicContact || '')}" placeholder="${escapeHtmlLocal(window.t('tutorProf.phonePlaceholder', '例如：61234567'))}" oninput="this.value=this.value.replace(/[^0-9+ ]/g,'').slice(0,16)">
+              <p class="tp-hint">${window.t('tutorProf.phoneHint', '會顯示在你的導師頁，學生可以直接致電或 WhatsApp 聯絡你。請只填寫你願意公開的號碼。')}</p>
+            </div>`)}
         </div>
-        <div>
-          <label ${L}>${window.t('tutorProf.bioLabel', '自我介紹')}</label>
-          <textarea id="tp-bio" class="input-field" rows="4" maxlength="300" placeholder="${escapeHtmlLocal(window.t('tutorProf.bioPlaceholder', '簡單介紹你的教學經驗及風格（最多 300 字）'))}">${escapeHtmlLocal(t.bio || '')}</textarea>
-        </div>
-        <div>
-          <label ${L}>${window.t('reg.tutorSubjectsLabel', '任教學科 *（最多 3 項）')}</label>
-          <div id="tp-subjects-picker"></div>
-          <input type="hidden" id="tp-subjects" value="${escapeHtmlLocal((t.subjectsIntended || []).join('、'))}">
-        </div>
-        <div>
-          <label ${L}>${window.t('reg.tutorDistrictsLabel', '任教區域（可選多區）')}</label>
-          <div id="tp-districts-picker"></div>
-          <input type="hidden" id="tp-districts" value="${escapeHtmlLocal((t.districts || []).join('、'))}">
-        </div>
-        <div>
-          <label ${L}>${window.t('reg.tutorOnlineLabel', '會否教授網課 *')}</label>
-          <select id="tp-online" class="input-field">
-            <option value="yes" ${t.teachOnline ? 'selected' : ''}>${window.t('reg.onlineYes', '會')}</option>
-            <option value="no" ${t.teachOnline ? '' : 'selected'}>${window.t('reg.onlineNo', '不會')}</option>
-          </select>
-        </div>
-        <div>
-          <label ${L}>Instagram ID *
-            <span style="font-weight:normal; font-size:12px; margin-left:6px; padding:1px 8px; border-radius:99px; ${igVerified ? 'background:var(--brand-100); color:var(--brand-700);' : 'background:#FBEAEA; color:#8a2f2f;'}">${igVerified ? window.t('tutorProf.igVerified', '已核實') : window.t('tutorProf.igPending', '待核實')}</span>
-          </label>
-          <input type="text" id="tp-ig" class="input-field" maxlength="31" autocapitalize="none" autocorrect="off" spellcheck="false" value="${escapeHtmlLocal(app.instagram || '')}">
-          <p style="font-size:12px; color:#6B7894; margin-top:4px;">${window.t('tutorProf.igHint2', '更改 Instagram ID 後需要重新核實，核實前不會影響你的導師身份。')}</p>
-          <label style="display:flex; align-items:flex-start; gap:8px; margin-top:8px; font-size:13px; color:#444; cursor:pointer;">
-            <input type="checkbox" id="tp-show-ig" ${t.showInstagram === true ? 'checked' : ''} style="width:16px; height:16px; margin-top:2px;">
-            <span>${window.t('tutorProf.showIg', '在導師頁公開我的 Instagram ID（核實後才會顯示）')}</span>
-          </label>
-        </div>
-        <div>
-          <label ${L}>${window.t('tutorProf.phoneLabel', '公開聯絡電話（可留空）')}</label>
-          <input type="tel" id="tp-contact" class="input-field" inputmode="tel" maxlength="16" value="${escapeHtmlLocal(t.publicContact || '')}" placeholder="${escapeHtmlLocal(window.t('tutorProf.phonePlaceholder', '例如：61234567'))}" oninput="this.value=this.value.replace(/[^0-9+ ]/g,'').slice(0,16)">
-          <p style="font-size:12px; color:#6B7894; margin-top:4px;">${window.t('tutorProf.phoneHint', '會顯示在你的導師頁，學生可以直接致電或 WhatsApp 聯絡你。請只填寫你願意公開的號碼。')}</p>
-        </div>
-        <div style="background:#F5F7F8; border-radius:10px; padding:10px 12px; font-size:13px; color:#555; line-height:1.8;">
-          <div><b>${window.t('admin.tutorAppGender', '性別：')}</b>${genderText}</div>
-          <div><b>${window.t('admin.tutorAppEdu', '學歷：')}</b>${eduText}</div>
-          <div style="font-size:12px; color:#8A90A0;">${window.t('tutorProf.fixedHint', '如需更改性別或學歷，請聯絡 support@concenmate.com')}</div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-primary" type="button" id="tp-save-btn" onclick="window.saveTutorProfile()">${window.t('tutorProf.save', '儲存導師檔案')}</button>
-          <button class="btn btn-outline" type="button" onclick="window.switchTab('tutor-view', null, window.currentUser.uid)">${window.t('tutorProf.preview', '預覽公開頁')}</button>
+        <div class="tp-side">
+          <div class="card tp-preview-card">
+            <div class="tp-sec-title">${window.t('tutorProf.previewTitle', '學生看到的樣子')}</div>
+            <div id="tp-live-preview"></div>
+            <div class="tp-actions">
+              <button class="btn btn-primary" type="button" id="tp-save-btn" onclick="window.saveTutorProfile()">${window.t('tutorProf.save', '儲存導師檔案')}</button>
+              <button class="btn btn-outline" type="button" onclick="window.switchTab('tutor-view', null, window.currentUser.uid)">${window.t('tutorProf.preview', '預覽公開頁')}</button>
+            </div>
+            <p class="tp-hint" style="margin-top:6px;">${window.t('tutorProf.previewNote', '預覽會隨你的修改即時更新，按「儲存導師檔案」後才會公開。')}</p>
+          </div>
+          <div class="card tp-sec">
+            <div class="tp-sec-title">${window.t('tutorProf.secAccount', '帳戶資料')}</div>
+            <div class="tp-fixed-row"><span>${window.t('admin.tutorAppGender', '性別：')}</span><b>${genderText}</b></div>
+            <div class="tp-fixed-row"><span>${window.t('admin.tutorAppEdu', '學歷：')}</span><b>${eduText}</b></div>
+            <p class="tp-hint">${window.t('tutorProf.fixedHint', '如需更改性別或學歷，請聯絡 support@concenmate.com')}</p>
+          </div>
         </div>
       </div>`;
     if (typeof window.renderStudentFavSubjectChipPicker === 'function') window.renderStudentFavSubjectChipPicker('tp-subjects-picker', 'tp-subjects', 3);
     if (typeof window.renderRegDistrictPicker === 'function') window.renderRegDistrictPicker('tp-districts-picker', 'tp-districts');
+    const seg = document.getElementById('tp-online-seg');
+    if (seg) seg.querySelectorAll('button[data-v]').forEach((btn) => {
+      btn.onclick = () => {
+        document.getElementById('tp-online').value = btn.getAttribute('data-v');
+        seg.querySelectorAll('button').forEach((b2) => b2.classList.toggle('active', b2 === btn));
+        renderTutorProfileLivePreview(t, igVerified);
+      };
+    });
+    // 任何輸入或點選都即時更新預覽（科目及地區選擇器會改寫隱藏欄位，所以點擊後再讀一次）
+    const mainCol = panel.querySelector('.tp-main');
+    if (mainCol) {
+      mainCol.addEventListener('input', () => renderTutorProfileLivePreview(t, igVerified));
+      mainCol.addEventListener('click', () => setTimeout(() => renderTutorProfileLivePreview(t, igVerified), 0));
+    }
+    renderTutorProfileLivePreview(t, igVerified);
     window.renderTutorAdRequestSection();
   };
 
@@ -514,7 +592,8 @@ window.applyRoleBasedSidebar = function() {
     if (!box) {
       box = document.createElement('div');
       box.id = 'tutor-adreq-box';
-      box.style.cssText = 'margin-top:22px; padding-top:18px; border-top:1px solid #E3E7EF; max-width:560px;';
+      box.className = 'card';
+      box.style.marginTop = '16px';
       panel.appendChild(box);
     }
     let reqs = [];
@@ -549,7 +628,7 @@ window.applyRoleBasedSidebar = function() {
     const hasPending = reqs.some((r) => r.status === 'pending');
     box.innerHTML = `
       <h3 style="font-size:16px; font-weight:bold; color:var(--brand-800); margin-bottom:4px;">${window.t('tutorAd.title', '申請地區補習廣告')}${window.tutorAdsEnabled !== true ? ` <span style="font-size:12px; font-weight:normal; color:#8A90A0;">${window.t('tutorAd.adminPreview', '（管理員預覽，未對導師開放）')}</span>` : ''}</h3>
-      <p style="font-size:13px; color:#6B7894; line-height:1.7; margin-bottom:10px;">${window.t('tutorAd.intro', '廣告會顯示在所選地區的溫習排行榜上方，並標明「廣告」。提交後我們會聯絡你確認刊登日期及費用。')}</p>
+      <p style="font-size:13px; color:#6B7894; line-height:1.7; margin-bottom:10px;">${window.t('tutorAd.intro', '廣告會顯示在所選地區的溫習排行榜、教材中心及溫習室大廳，並標明「廣告」。提交後我們會聯絡你確認刊登日期及費用。')}</p>
       ${myAdsHtml}
       ${reqs.length ? `<div style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;">${reqs.map((r) => `
         <div style="border:1px solid #E3E7EF; border-radius:10px; padding:8px 12px; font-size:13px;">
