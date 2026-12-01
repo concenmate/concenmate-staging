@@ -3385,7 +3385,11 @@
       tutorAdsCacheAt = Date.now();
       return tutorAdsCache;
     }
-    window.clearTutorAdsCache = function() { tutorAdsCache = null; };
+    window.clearTutorAdsCache = function() {
+      tutorAdsCache = null;
+      // v1.260.1：一併清走已揀選的廣告，管理員新增／修改廣告後即時見到
+      Object.keys(adPickCache).forEach(k => { delete adPickCache[k]; });
+    };
     function todayStr() {
       const d = new Date();
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -3399,6 +3403,8 @@
       if (a.endDate && a.endDate < today) return false;
       const pl = Array.isArray(a.placements) && a.placements.length ? a.placements : null;
       if (pl && !pl.includes(placement)) return false;
+      // v1.260.1：管理員檢查廣告時唔受地區限制，所有刊登中嘅廣告都會見到（方便測試）
+      if (typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin()) return true;
       const ds = Array.isArray(a.districts) ? a.districts : [];
       return ds.length === 0 || (district && ds.includes(district));
     }
@@ -3408,7 +3414,9 @@
       const today = todayStr();
       const matched = ads.filter(a => adMatches(a, placement, district, today));
       const cached = adPickCache[key];
-      if (cached && Date.now() - cached.at < 10 * 60 * 1000 && cached.n >= n) {
+      // v1.260.1：之前揀少咗（例如當時未有廣告）而而家有更多合適廣告，就重新揀，唔會等足 10 分鐘
+      if (cached && Date.now() - cached.at < 10 * 60 * 1000 && cached.n >= n
+          && cached.ids.length >= Math.min(n, matched.length)) {
         const still = cached.ids.map(id => matched.find(a => a.id === id)).filter(Boolean);
         if (still.length === cached.ids.length) return still.slice(0, n);
       }

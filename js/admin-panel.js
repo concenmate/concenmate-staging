@@ -3735,6 +3735,10 @@
 
     let adminTutorAdRequests = [];
     let adminTutorAdBilling = {};
+    function adTodayStr() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
     const AD_PLACEMENT_OPTIONS = [
       ['leaderboard', 'plLeaderboard', '溫習排行榜'],
       ['tutorDirectory', 'plTutorDirectory', '教材中心'],
@@ -3793,8 +3797,8 @@
           </div>
           <div style="font-size:13px;">${tA('fDistricts', '顯示地區（全部不選 = 全港）')}<div style="margin-top:6px;">${distHtml}</div></div>
           <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <label style="font-size:13px; flex:1;">${tA('fStart', '開始日期')}<input id="ad-f-start" type="date" class="input-field" value="${adEsc(a.startDate || '')}"></label>
-            <label style="font-size:13px; flex:1;">${tA('fEnd', '結束日期')}<input id="ad-f-end" type="date" class="input-field" value="${adEsc(a.endDate || '')}"></label>
+            <label style="font-size:13px; flex:1;">${tA('fStart', '開始日期')}<input id="ad-f-start" type="date" class="input-field" min="${adEsc(a.id && a.startDate && a.startDate < adTodayStr() ? a.startDate : adTodayStr())}" value="${adEsc(a.startDate || '')}" onchange="(function(s){var e=document.getElementById('ad-f-end'); if(e){ e.min = s.value || '${adTodayStr()}'; if(e.value && s.value && e.value < s.value) e.value = s.value; }})(this)"></label>
+            <label style="font-size:13px; flex:1;">${tA('fEnd', '結束日期')}<input id="ad-f-end" type="date" class="input-field" min="${adEsc(a.startDate && a.startDate > adTodayStr() ? a.startDate : adTodayStr())}" value="${adEsc(a.endDate || '')}"></label>
           </div>
           <div style="font-size:12px; color:#4A5670; background:#F2F5FA; border:1px solid #E1E7F0; border-radius:10px; padding:10px 12px; line-height:1.8;">
             <strong style="color:#29395C;">${tA('specTitle', '廣告設計要求')}</strong><br>
@@ -3892,6 +3896,10 @@
       if (!a.title) { window.showToast(tA('needTitle', '請填寫標題'), ''); return; }
       if (a.linkUrl && !/^https:\/\/[^\s"'<>`]+$/i.test(a.linkUrl)) { window.showToast(tA('badLink', '連結必須以 https:// 開頭'), ''); return; }
       if (a.startDate && a.endDate && a.endDate < a.startDate) { window.showToast(tA('badDates', '結束日期不可早於開始日期'), ''); return; }
+      // v1.260.1：唔可以揀過去嘅日期（修改已開始嘅廣告時，原本的開始日期可以保留）
+      const origAd = a.id ? (adminTutorAdsList.find(x => x.id === a.id) || {}) : {};
+      if (a.startDate && a.startDate < adTodayStr() && a.startDate !== origAd.startDate) { window.showToast(tA('pastDate', '不可選擇今天以前的日期'), ''); return; }
+      if (a.endDate && a.endDate < adTodayStr()) { window.showToast(tA('pastDate', '不可選擇今天以前的日期'), ''); return; }
       if (!a.placements || !a.placements.length) { window.showToast(tA('needPlacement', '請至少選擇一個顯示位置'), ''); return; }
       const data = {
         advertiser: a.advertiser, title: a.title, body: a.body, contact: a.contact, linkUrl: a.linkUrl,

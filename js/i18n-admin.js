@@ -742,6 +742,7 @@
     'adminAds.add': { 'zh-Hant': '新增廣告', 'en': 'Add ad', 'yue': '新增廣告' },
     'adminAds.allHk': { 'zh-Hant': '全港', 'en': 'All of Hong Kong', 'yue': '全港' },
     'adminAds.badDates': { 'zh-Hant': '結束日期不可早於開始日期', 'en': 'The end date cannot be earlier than the start date', 'yue': '結束日期不可早於開始日期' },
+    'adminAds.pastDate': { 'zh-Hant': '不可選擇今天以前的日期', 'en': 'You cannot choose a date before today', 'yue': '唔可以揀今日之前嘅日期' },
     'adminAds.badLink': { 'zh-Hant': '連結必須以 https:// 開頭', 'en': 'The link must start with https://', 'yue': '連結必須以 https:// 開頭' },
     'adminAds.colClicks': { 'zh-Hant': '點擊次數：', 'en': 'Clicks: ', 'yue': '點擊次數：' },
     'adminAds.fPlacements': { 'zh-Hant': '顯示位置', 'en': 'Placements', 'yue': '顯示位置' },
