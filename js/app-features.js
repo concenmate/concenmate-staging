@@ -3416,6 +3416,11 @@
       return ds.length === 0 || (district && ds.includes(district));
     }
     const adPickCache = {};
+    // v1.262.0：廣告權重 1–10（冇設定 = 1）
+    function adWeight(a) {
+      const w = Math.round(Number(a && a.weight));
+      return w >= 1 && w <= 10 ? w : 1;
+    }
     function pickAds(ads, placement, district, n) {
       const key = placement + '|' + (district || '');
       const today = todayStr();
@@ -3427,10 +3432,11 @@
         const still = cached.ids.map(id => matched.find(a => a.id === id)).filter(Boolean);
         if (still.length === cached.ids.length) return still.slice(0, n);
       }
-      const shuffled = matched.map(a => ({ a, r: Math.random() }))
+      // v1.262.0：同一類之內按「權重」加權隨機（權重 2 = 出現機會大約兩倍）
+      const shuffled = matched.map(a => ({ a, r: Math.pow(Math.random(), 1 / adWeight(a)) }))
         .sort((x, y) => {
           const xs = (x.a.districts || []).length ? 0 : 1, ys = (y.a.districts || []).length ? 0 : 1;
-          return xs - ys || x.r - y.r;
+          return xs - ys || y.r - x.r;
         }).map(o => o.a);
       const picked = shuffled.slice(0, n);
       adPickCache[key] = { ids: picked.map(a => a.id), at: Date.now(), n };
@@ -3530,7 +3536,7 @@
     // 次數由後台設定（預設入房 5 分鐘後第一次，之後每 30 分鐘一次）；全螢幕時都會顯示；學生可以隨時撳「×」收起。
     // v1.261.1：時間改由後台設定（admin_config/navVisibility 嘅 roomAdFirstMin／roomAdEveryMin／roomAdSeconds）
     const roomAdCfg = () => window.roomAdSettings || { firstMin: 5, everyMin: 30, seconds: 20 };
-    const roomAd = { since: 0, nextAt: 0, idx: 0, showing: false, tick: null };
+    const roomAd = { since: 0, nextAt: 0, lastId: null, showing: false, tick: null };
     function roomIsActive() {
       const el = document.getElementById('room-active');
       return !!(el && el.style.display !== 'none');
@@ -3560,11 +3566,17 @@
       const u = window.currentUser || {};
       const district = (u.tutorInfoOptIn === true && u.district) ? u.district : '';
       const today = todayStr();
-      const matched = ads.filter(a => adMatches(a, 'roomBanner', district, today))
-        .sort((x, y) => ((x.districts || []).length ? 0 : 1) - ((y.districts || []).length ? 0 : 1));
+      const matched = ads.filter(a => adMatches(a, 'roomBanner', district, today));
       if (!matched.length) return false;
-      const a = matched[roomAd.idx % matched.length];
-      roomAd.idx++;
+      // v1.262.0：每次按權重隨機揀（指定地區廣告機會再加倍），盡量唔會連續兩次同一個，
+      // 唔再固定由第一個開始輪，令每個廣告都有公平曝光
+      let pool = matched.length > 1 ? matched.filter(x => x.id !== roomAd.lastId) : matched;
+      const wOf = (x) => adWeight(x) * ((x.districts || []).length ? 2 : 1);
+      let total = pool.reduce((t, x) => t + wOf(x), 0);
+      let r = Math.random() * total;
+      let a = pool[pool.length - 1];
+      for (const x of pool) { r -= wOf(x); if (r < 0) { a = x; break; } }
+      roomAd.lastId = a.id;
       const img = safeImgSrc(a.imageUrl);
       const hasLink = /^https:\/\/[^\s"'<>`]+$/i.test(a.linkUrl || '');
       const hasTutor = /^[A-Za-z0-9]{10,128}$/.test(a.tutorUid || '');
