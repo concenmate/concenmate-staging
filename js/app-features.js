@@ -3527,7 +3527,7 @@
     };
     // ===================== v1.261.0：溫習室內橫額廣告（roomBanner） =====================
     // 喺視訊溫習室入面溫習時，由畫面底部慢慢升起一個廣告橫額，顯示倒數，20 秒後自動收起。
-    // 次數：入房 5 分鐘後第一次，之後每 30 分鐘一次；全螢幕時唔會彈出；學生可以隨時撳「×」收起。
+    // 次數由後台設定（預設入房 5 分鐘後第一次，之後每 30 分鐘一次）；全螢幕時都會顯示；學生可以隨時撳「×」收起。
     // v1.261.1：時間改由後台設定（admin_config/navVisibility 嘅 roomAdFirstMin／roomAdEveryMin／roomAdSeconds）
     const roomAdCfg = () => window.roomAdSettings || { firstMin: 5, everyMin: 30, seconds: 20 };
     const roomAd = { since: 0, nextAt: 0, idx: 0, showing: false, tick: null };
@@ -3536,8 +3536,10 @@
       return !!(el && el.style.display !== 'none');
     }
     function roomIsOnScreen() {
+      // v1.261.2：全螢幕時 #room-active 係 position:fixed，offsetParent 會變 null，
+      // 所以改用 getClientRects 判斷係咪真係顯示緊
       const el = document.getElementById('room-active');
-      return !!(el && el.offsetParent !== null);
+      return !!(el && el.getClientRects().length > 0);
     }
     function hideRoomAdBanner() {
       const el = document.getElementById('room-ad-banner');
@@ -3572,7 +3574,7 @@
       const el = document.createElement('div');
       el.id = 'room-ad-banner';
       el.setAttribute('role', 'complementary');
-      el.style.cssText = 'position:fixed; left:50%; bottom:16px; transform:translate(-50%, 140%); transition:transform .6s cubic-bezier(.2,.8,.2,1); z-index:9000; width:min(620px, calc(100vw - 24px)); background:#fff; border:1px solid var(--brand-200); border-radius:14px; box-shadow:0 10px 30px rgba(41,57,92,0.22); padding:10px 12px;';
+      el.style.cssText = 'position:fixed; left:50%; bottom:16px; transform:translate(-50%, 140%); transition:transform .6s cubic-bezier(.2,.8,.2,1); z-index:10005; width:min(620px, calc(100vw - 24px)); background:#fff; border:1px solid var(--brand-200); border-radius:14px; box-shadow:0 10px 30px rgba(41,57,92,0.22); padding:10px 12px;';
       el.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
           <div style="display:flex; gap:6px; align-items:center;">
@@ -3594,7 +3596,8 @@
             </div>` : ''}
           </div>
         </div>`;
-      document.body.appendChild(el);
+      // 瀏覽器真全螢幕（Fullscreen API）時要放入全螢幕元素入面先睇得到
+      (document.fullscreenElement || document.webkitFullscreenElement || document.body).appendChild(el);
       roomAd.showing = true;
       requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transform = 'translate(-50%, 0)'; }));
       let left = roomAdCfg().seconds;
@@ -3619,7 +3622,7 @@
       const now = Date.now();
       if (!roomAd.since) { roomAd.since = now; roomAd.nextAt = now + roomAdCfg().firstMin * 60 * 1000; return; }
       if (roomAd.showing || now < roomAd.nextAt) return;
-      if (!roomIsOnScreen() || document.fullscreenElement || document.webkitFullscreenElement) return;
+      if (!roomIsOnScreen()) return;
       roomAd.nextAt = now + roomAdCfg().everyMin * 60 * 1000;
       window.showRoomAdBanner();
     }, 15000);
