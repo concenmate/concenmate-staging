@@ -3625,7 +3625,7 @@
       if (!roomIsOnScreen()) return;
       roomAd.nextAt = now + roomAdCfg().everyMin * 60 * 1000;
       window.showRoomAdBanner();
-    }, 15000);
+    }, 5000); // v1.261.3：每 5 秒檢查一次（之前 15 秒，彈出時間最多遲 30 秒）
 
     window.openTutorAd = function(adId, target) {
       const ad = (tutorAdsCache || []).find(a => a.id === adId);
