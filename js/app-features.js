@@ -520,6 +520,7 @@
         const dSel = document.getElementById('lb-district-select');
         const adDistrict = leaderboardMode === 'district' ? (dSel && dSel.value) :
           (leaderboardMode === 'schoolInternal' ? (window.currentUser.district || '') : '');
+        lbAdDistrict = adDistrict || '';
         window.renderLeaderboardAds(adDistrict);
       }
       if (leaderboardMode === 'school') {
@@ -594,6 +595,16 @@
       `;
     }
 
+    // v1.262.1：排行榜廣告改為放喺榜入面——第 5 名之後一格，之後每 10 名一格（最多 3 格）
+    const LB_AD_SLOT_HTML = '<div class="cm-ad-slot" data-placement="leaderboard" style="display:none; background:#fff; border:1px solid var(--brand-200); border-radius:12px; padding:10px 12px; margin:8px 0;"></div>';
+    let lbAdDistrict = '';
+    function lbAdPositions(n) {
+      return typeof window.adSlotPositions === 'function' ? window.adSlotPositions(n, 5, 10) : [];
+    }
+    function fillLbAds(listEl) {
+      if (typeof window.fillAdSlots === 'function') window.fillAdSlots(listEl, lbAdDistrict);
+    }
+
     async function renderDistrictLeaderboard() {
       const listEl = document.getElementById('lb-list-container');
       const ownRankWrap = document.getElementById('lb-own-rank-wrap');
@@ -629,9 +640,12 @@
         if (entries.length === 0) {
           listEl.innerHTML = `<p style="text-align:center; color:#999; padding:20px;">${window.t('lb.emptyDistrict', '這個地區暫時未有同學上榜，開始溫習就可以成為第一位！')}</p>`;
         } else {
+          const lbAdPos = lbAdPositions(entries.length);
           listEl.innerHTML = entries.map((e, i) =>
             renderLeaderboardRow(i + 1, e.username || window.t('lb.defaultUsername', '同學'), formatHoursMinutes(e[hoursField]), e.uid === window.currentUser.uid, e.avatarBase64, e.uid, typeof e.exp === 'number' ? e.exp : undefined)
+            + (lbAdPos.includes(i + 1) ? LB_AD_SLOT_HTML : '')
           ).join('');
+          fillLbAds(listEl);
         }
 
         // 如果自己已經喺榜上（頭 50 名），唔使再問多次伺服器攞名次；
@@ -722,9 +736,12 @@
         if (entries.length === 0) {
           listEl.innerHTML = `<p style="text-align:center; color:#999; padding:20px;">${window.t('lb.emptySchoolInternal', '你的學校暫時未有同學上榜，開始溫習就可以成為第一位！')}</p>`;
         } else {
+          const lbAdPos = lbAdPositions(entries.length);
           listEl.innerHTML = entries.map((e, i) =>
             renderLeaderboardRow(i + 1, e.username || window.t('lb.defaultUsername', '同學'), formatHoursMinutes(e[hoursField]), e.uid === window.currentUser.uid, e.avatarBase64, e.uid, typeof e.exp === 'number' ? e.exp : undefined)
+            + (lbAdPos.includes(i + 1) ? LB_AD_SLOT_HTML : '')
           ).join('');
+          fillLbAds(listEl);
         }
 
         const meInList = entries.some((e) => e.uid === window.currentUser.uid);
@@ -787,9 +804,12 @@
         if (entries.length === 0) {
           listEl.innerHTML = `<p style="text-align:center; color:#999; padding:20px;">${window.t('lb.emptySchoolTotal', '暫時未有學校上榜，開始溫習就可以幫你的學校爭取第一！')}</p>`;
         } else {
+          const lbAdPos = lbAdPositions(entries.length);
           listEl.innerHTML = entries.map((e, i) =>
             renderLeaderboardRow(i + 1, e.schoolName || window.t('lb.unnamedSchool', '未命名學校'), formatHoursMinutes(e[totalField]), e.id === myDocId)
+            + (lbAdPos.includes(i + 1) ? LB_AD_SLOT_HTML : '')
           ).join('');
+          fillLbAds(listEl);
         }
 
         // 「你的學校」呢行一律喺清單最底獨立顯示一次，唔理間學校本身
@@ -3390,7 +3410,25 @@
       const snap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, 'tutorAds'), window.fs.where('active', '==', true)));
       tutorAdsCache = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
       tutorAdsCacheAt = Date.now();
+      // v1.262.1：讀到廣告就預先下載圖片，之後彈出／顯示時唔使再等
+      tutorAdsCache.forEach(a => { preloadAdImage(a.imageUrl); });
       return tutorAdsCache;
+    }
+    const adImgPreloaded = {};
+    function preloadAdImage(url) {
+      const src = safeImgSrc(url);
+      if (!src) return Promise.resolve();
+      if (!adImgPreloaded[src]) {
+        adImgPreloaded[src] = new Promise((resolve) => {
+          const im = new Image();
+          im.decoding = 'async';
+          im.onload = () => { (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(resolve); };
+          im.onerror = () => resolve();
+          im.src = src;
+          adImgPreloaded[src + '#img'] = im;
+        });
+      }
+      return adImgPreloaded[src];
     }
     window.clearTutorAdsCache = function() {
       tutorAdsCache = null;
@@ -3442,12 +3480,35 @@
       adPickCache[key] = { ids: picked.map(a => a.id), at: Date.now(), n };
       return picked;
     }
-    function countAdViews(list) {
+    // v1.263.0：曝光／點擊改由伺服器（recordAdEvent）統計，可以按年級、地區、年齡層計總數，
+    // 唔會記錄邊個睇過。曝光：每個分頁、每個位置、每個廣告計一次；
+    // 「觀看人數」：同一部裝置每個廣告每日只計一次（用本機記錄判斷）。
+    const adLastPlacement = {};
+    function sendAdEvent(adId, type, placement, unique) {
+      if (typeof window.callCloudFunction !== 'function') return;
+      window.callCloudFunction('recordAdEvent', { adId, type, placement, unique: !!unique }).catch(() => {});
+    }
+    function adUniqueToday(adId) {
+      const key = 'cm_adu_' + adId + '_' + todayStr();
+      try {
+        if (localStorage.getItem(key)) return false;
+        localStorage.setItem(key, '1');
+        // 清走舊日子嘅記錄
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('cm_adu_') && !k.endsWith('_' + todayStr())) localStorage.removeItem(k);
+        }
+      } catch (e) {}
+      return true;
+    }
+    function countAdViews(list, placement) {
+      list.forEach(a => { adLastPlacement[a.id] = placement; });
       if (!window.tutorAdsEnabled) return;
       list.forEach(a => {
-        if (tutorAdViewCounted.has(a.id)) return;
-        tutorAdViewCounted.add(a.id);
-        window.fs.updateDoc(window.fs.doc(window.db, 'tutorAds', a.id), { views: window.fs.increment(1) }).catch(() => {});
+        const k = a.id + '|' + placement;
+        if (tutorAdViewCounted.has(k)) return;
+        tutorAdViewCounted.add(k);
+        sendAdEvent(a.id, 'view', placement, adUniqueToday(a.id));
       });
     }
     function adCardHtml(a, preview, compact) {
@@ -3474,24 +3535,15 @@
         </div>`;
     }
 
-    window.renderLeaderboardAds = async function(district) {
+    // v1.262.1：排行榜頂部廣告位已改為放喺榜入面（見 LB_AD_SLOT_HTML），呢度只係收埋舊位置
+    window.renderLeaderboardAds = function() {
       const slot = document.getElementById('lb-ad-slot');
-      if (!slot) return;
-      const isAdmin = typeof window.isCurrentUserAdmin === 'function' && window.isCurrentUserAdmin();
-      if (!window.tutorAdsEnabled && !isAdmin) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
-      let ads = [];
-      try { ads = await loadActiveTutorAds(); } catch (e) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
-      const shown = pickAds(ads, 'leaderboard', district, 2);
-      if (!shown.length) { slot.innerHTML = ''; slot.style.display = 'none'; return; }
-      const preview = !window.tutorAdsEnabled && isAdmin;
-      slot.style.display = 'flex';
-      slot.innerHTML = shown.map(a => `<div style="background:#fff; border:1px solid var(--brand-200); border-radius:12px; padding:10px 12px;">${adCardHtml(a, preview, false)}</div>`).join('');
-      countAdViews(shown);
+      if (slot) { slot.innerHTML = ''; slot.style.display = 'none'; }
     };
 
     // 列表內嘅廣告格：列表畫好之後，搵 .cm-ad-slot[data-placement] 嘅空格填入廣告；
     // 冇合適廣告嘅格會隱藏。cardClass 由列表自己決定（例如大廳用 room-item-card）。
-    window.fillAdSlots = async function(container) {
+    window.fillAdSlots = async function(container, districtOverride) {
       if (!container) return;
       const slots = Array.from(container.querySelectorAll('.cm-ad-slot[data-placement]'));
       if (!slots.length) return;
@@ -3502,7 +3554,9 @@
       // 私隱：只有同意接收補習資訊（tutorInfoOptIn）的同學，先按其學校地區揀選地區廣告；
       // 其他同學只會見到全港廣告，不會用個人資料揀選
       const u = window.currentUser || {};
-      const district = (u.tutorInfoOptIn === true && u.district) ? u.district : '';
+      // 排行榜按頁面正在顯示的地區揀；其他位置只按已同意接收補習資訊同學的學校地區揀
+      const district = typeof districtOverride === 'string' ? districtOverride
+        : ((u.tutorInfoOptIn === true && u.district) ? u.district : '');
       const preview = !window.tutorAdsEnabled && isAdmin;
       const byPlacement = {};
       slots.forEach(el => { const pl = el.getAttribute('data-placement'); (byPlacement[pl] = byPlacement[pl] || []).push(el); });
@@ -3518,8 +3572,8 @@
           el.style.display = '';
           shownAll.push(a);
         });
+        countAdViews(shownAll.splice(0), pl);
       });
-      countAdViews(shownAll);
     };
     // 列表要插幾多個廣告格：第一格放喺第 firstAfter 項之後，之後每隔 every 項再放一格
     window.adSlotPositions = function(listLength, firstAfter, every) {
@@ -3577,6 +3631,10 @@
       let a = pool[pool.length - 1];
       for (const x of pool) { r -= wOf(x); if (r < 0) { a = x; break; } }
       roomAd.lastId = a.id;
+      // v1.262.1：等圖片下載好先升起（最多等 4 秒），唔會出現空白圖框
+      roomAd.showing = true;
+      await Promise.race([preloadAdImage(a.imageUrl), new Promise(r => setTimeout(r, 4000))]);
+      roomAd.showing = false;
       const img = safeImgSrc(a.imageUrl);
       const hasLink = /^https:\/\/[^\s"'<>`]+$/i.test(a.linkUrl || '');
       const hasTutor = /^[A-Za-z0-9]{10,128}$/.test(a.tutorUid || '');
@@ -3626,7 +3684,7 @@
         cd();
       }, 1000);
       // 樣辦查看唔計曝光；正式開放後每個分頁每個廣告計一次
-      if (!preview) countAdViews([a]);
+      if (!preview) countAdViews([a], 'roomBanner'); else adLastPlacement[a.id] = 'roomBanner';
       return true;
     };
     setInterval(() => {
@@ -3649,10 +3707,8 @@
         if (!/^https:\/\/[^\s"'<>`]+$/i.test(ad.linkUrl || '')) return;
         window.open(ad.linkUrl, '_blank', 'noopener');
       }
-      // 點擊次數（只係加 1，唔記錄邊個撳）
-      if (window.tutorAdsEnabled) {
-        window.fs.updateDoc(window.fs.doc(window.db, 'tutorAds', adId), { clicks: window.fs.increment(1) }).catch(() => {});
-      }
+      // 點擊次數（伺服器只計總數，唔記錄邊個撳）
+      if (window.tutorAdsEnabled) sendAdEvent(adId, 'click', adLastPlacement[adId] || 'other', false);
       // 未同意接收補習資訊的學生：撳廣告後問一次（每部裝置一次）
       const u = window.currentUser;
       let asked = false;
