@@ -3708,7 +3708,7 @@
       panel.innerHTML = `
         <div class="card" style="padding:16px;">
           <h3 style="margin:0 0 6px;">${tA('title', '地區補習廣告')}</h3>
-          <p style="font-size:13px; color:#666; line-height:1.7; margin:0 0 12px;">${tA('intro', '廣告可以顯示在溫習排行榜之中（第 5 名之後一格，之後每 10 名一格）、教材中心導師列表及溫習室大廳房間列表之中（第一格在第 3／4 項之後，之後每 8 項一格），每頁最多 3 格，以及溫習室內橫額（按下面「溫習室內橫額設定」的時間由畫面底部升起，倒數後自動收起），並標明「廣告」。排行榜按頁面正在顯示的地區選取；其他位置只會按「已同意接收補習資訊」同學的學校地區選取，其他同學只看到全港廣告。同一位置有多個合適廣告時，指定地區的廣告優先，其餘按「權重」隨機輪流顯示（溫習室內橫額每次隨機揀，指定地區廣告機會加倍）；同一位同學 10 分鐘內會看到同一批，不會不停轉換。')}</p>
+          <p style="font-size:13px; color:#666; line-height:1.7; margin:0 0 12px;">${tA('intro', '廣告可以顯示在溫習排行榜之中（第 5 名之後一格，之後每 10 名一格）、教材中心導師列表及溫習室大廳房間列表之中（第一格在第 3／4 項之後，之後每 8 項一格），每頁最多 3 格，以及溫習室及 Study with me 內橫額（按下面「溫習室內橫額設定」的時間由畫面底部升起，倒數後自動收起），並標明「廣告」。排行榜按頁面正在顯示的地區選取；其他位置只會按「已同意接收補習資訊」同學的學校地區選取，其他同學只看到全港廣告。同一位置有多個合適廣告時，指定地區的廣告優先，其餘按「權重」隨機輪流顯示（溫習室內橫額每次隨機揀，指定地區廣告機會加倍）；同一位同學 10 分鐘內會看到同一批，不會不停轉換。')}</p>
           <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid #E9EDF5; border-radius:10px; background:#F7FAFD; max-width:560px; cursor:pointer;">
             <input type="checkbox" ${enabled ? 'checked' : ''} style="width:18px; height:18px;" onchange="window.adminSetTutorAdsEnabled(this.checked, this)">
             <span style="flex:1;"><strong style="color:#29395C;">${tA('enableLabel', '對所有用戶開放地區廣告')}</strong><br><span style="font-size:12px; color:#888;">${tA('enableHint', '未開放時，只有管理員會在排行榜見到廣告預覽（標示「管理員預覽」）。')}</span></span>
@@ -3949,6 +3949,7 @@
       ['tutorDirectory', 'plTutorDirectory', '教材中心'],
       ['roomLobby', 'plRoomLobby', '溫習室大廳'],
       ['roomBanner', 'plRoomBanner', '溫習室內橫額'],
+      ['streamBanner', 'plStreamBanner', 'Study with me 橫額'],
     ];
     // v1.261.0：即場預覽溫習室內橫額（唔使入房等 5 分鐘）
     window.adminPreviewRoomBanner = async function() {

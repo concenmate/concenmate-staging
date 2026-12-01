@@ -252,6 +252,9 @@
       if (tabId === 'tutor-materials' && typeof window.renderTutorMaterialsTab === 'function') {
         window.renderTutorMaterialsTab();
       }
+      if (tabId === 'tutor-ads' && typeof window.renderTutorAdsTab === 'function') {
+        window.renderTutorAdsTab();
+      }
       if (tabId === 'tutor-profile' && typeof window.renderTutorProfileTab === 'function') {
         window.renderTutorProfileTab();
       }
@@ -372,6 +375,7 @@
             document.documentElement.classList.remove('nav-config-pending');
             window.applyNavVisibility();
             if (typeof window.onNavVisibilityChanged === 'function') window.onNavVisibilityChanged();
+            if (typeof window.updateTutorAdsNav === 'function') window.updateTutorAdsNav();
           },
           (err) => {
             // 登出之後會因為冇權限讀而斷線，清返，下次登入再開過
@@ -3591,16 +3595,23 @@
     // v1.261.1：時間改由後台設定（admin_config/navVisibility 嘅 roomAdFirstMin／roomAdEveryMin／roomAdSeconds）
     const roomAdCfg = () => window.roomAdSettings || { firstMin: 5, everyMin: 30, seconds: 20 };
     const roomAd = { since: 0, nextAt: 0, lastId: null, showing: false, tick: null };
-    function roomIsActive() {
+    // v1.264.0：溫習室（room）及 Study with me 直播頁（stream）都會彈出橫額
+    function adContext() {
       const el = document.getElementById('room-active');
-      return !!(el && el.style.display !== 'none');
+      if (el && el.style.display !== 'none') return 'room';
+      const st = document.getElementById('swm-stage');
+      if (st && st.isConnected && st.getClientRects().length > 0) return 'stream';
+      return '';
     }
+    function roomIsActive() { return !!adContext(); }
     function roomIsOnScreen() {
       // v1.261.2：全螢幕時 #room-active 係 position:fixed，offsetParent 會變 null，
       // 所以改用 getClientRects 判斷係咪真係顯示緊
-      const el = document.getElementById('room-active');
+      const ctx = adContext();
+      const el = document.getElementById(ctx === 'stream' ? 'swm-stage' : 'room-active');
       return !!(el && el.getClientRects().length > 0);
     }
+    const bannerPlacement = (ctx) => ctx === 'stream' ? 'streamBanner' : 'roomBanner';
     function hideRoomAdBanner() {
       const el = document.getElementById('room-ad-banner');
       if (roomAd.tick) { clearInterval(roomAd.tick); roomAd.tick = null; }
@@ -3620,7 +3631,8 @@
       const u = window.currentUser || {};
       const district = (u.tutorInfoOptIn === true && u.district) ? u.district : '';
       const today = todayStr();
-      const matched = ads.filter(a => adMatches(a, 'roomBanner', district, today));
+      const placement = (opts && opts.placement) || bannerPlacement(adContext());
+      const matched = ads.filter(a => adMatches(a, placement, district, today));
       if (!matched.length) return false;
       // v1.262.0：每次按權重隨機揀（指定地區廣告機會再加倍），盡量唔會連續兩次同一個，
       // 唔再固定由第一個開始輪，令每個廣告都有公平曝光
@@ -3644,7 +3656,7 @@
       const el = document.createElement('div');
       el.id = 'room-ad-banner';
       el.setAttribute('role', 'complementary');
-      el.style.cssText = 'position:fixed; left:50%; bottom:16px; transform:translate(-50%, 140%); transition:transform .6s cubic-bezier(.2,.8,.2,1); z-index:10005; width:min(620px, calc(100vw - 24px)); background:#fff; border:1px solid var(--brand-200); border-radius:14px; box-shadow:0 10px 30px rgba(41,57,92,0.22); padding:10px 12px;';
+      el.style.cssText = 'position:fixed; left:50%; bottom:16px; transform:translate(-50%, 140%); transition:transform .6s cubic-bezier(.2,.8,.2,1); z-index:100005; width:min(620px, calc(100vw - 24px)); background:#fff; border:1px solid var(--brand-200); border-radius:14px; box-shadow:0 10px 30px rgba(41,57,92,0.22); padding:10px 12px;';
       el.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
           <div style="display:flex; gap:6px; align-items:center;">
@@ -3684,11 +3696,12 @@
         cd();
       }, 1000);
       // 樣辦查看唔計曝光；正式開放後每個分頁每個廣告計一次
-      if (!preview) countAdViews([a], 'roomBanner'); else adLastPlacement[a.id] = 'roomBanner';
+      if (!preview) countAdViews([a], placement); else adLastPlacement[a.id] = placement;
       return true;
     };
     setInterval(() => {
-      if (!roomIsActive()) { roomAd.since = 0; if (roomAd.showing) hideRoomAdBanner(); return; }
+      const ctx = adContext();
+      if (!ctx || ctx !== roomAd.ctx) { roomAd.since = 0; roomAd.ctx = ctx; if (roomAd.showing) hideRoomAdBanner(); if (!ctx) return; }
       const now = Date.now();
       if (!roomAd.since) { roomAd.since = now; roomAd.nextAt = now + roomAdCfg().firstMin * 60 * 1000; return; }
       if (roomAd.showing || now < roomAd.nextAt) return;
