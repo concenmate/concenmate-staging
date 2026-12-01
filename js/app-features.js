@@ -3441,10 +3441,11 @@
       const img = safeImgSrc(a.imageUrl);
       const hasLink = /^https:\/\/[^\s"'<>`]+$/i.test(a.linkUrl || '');
       const hasTutor = /^[A-Za-z0-9]{10,128}$/.test(a.tutorUid || '');
-      const imgSize = compact ? 56 : 72;
-      return `<div style="display:flex; gap:12px; align-items:flex-start;">
-          ${img ? `<img src="${img}" alt="" loading="lazy" style="width:${imgSize}px; height:${imgSize}px; object-fit:cover; border-radius:8px; flex-shrink:0;">` : ''}
-          <div style="flex:1; min-width:0;">
+      // v1.260.2：圖片改為橫向 2:1，闊度最多 400／360 像素；位置唔夠（手機）就放上面、全闊顯示
+      const imgBasis = compact ? 360 : 400;
+      return `<div style="display:flex; flex-wrap:wrap; gap:12px 16px; align-items:flex-start;">
+          ${img ? `<img src="${img}" alt="" loading="lazy" style="flex:0 1 ${imgBasis}px; width:${imgBasis}px; max-width:100%; aspect-ratio:2 / 1; height:auto; object-fit:cover; border-radius:10px; background:#EEF1F6;">` : ''}
+          <div style="flex:1 1 220px; min-width:0;">
             <div style="display:flex; gap:6px; align-items:center; margin-bottom:2px;">
               <span style="font-size:11px; color:#888; border:1px solid #ccc; border-radius:4px; padding:0 5px;">${escapeHtml(window.t('ads.label', '廣告'))}</span>
               ${preview ? `<span style="font-size:11px; color:#8a6d1f; background:#FFF7E6; border-radius:4px; padding:0 5px;">${escapeHtml(window.t('ads.previewTag', '管理員預覽（未開放）'))}</span>` : ''}

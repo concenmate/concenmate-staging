@@ -3802,14 +3802,14 @@
           </div>
           <div style="font-size:12px; color:#4A5670; background:#F2F5FA; border:1px solid #E1E7F0; border-radius:10px; padding:10px 12px; line-height:1.8;">
             <strong style="color:#29395C;">${tA('specTitle', '廣告設計要求')}</strong><br>
-            ${tA('specImage', '圖片：正方形 1:1，建議 800 × 800 像素（最少 400 × 400），JPG 或 PNG，上載後會自動壓縮至 400 × 400。')}<br>
-            ${tA('specImageShow', '顯示大小：排行榜約 72 × 72 像素，教材中心及溫習室大廳約 56 × 56 像素，圖片上的文字要大而少（建議只放標誌或相片）。')}<br>
-            ${tA('specText', '文字：標題最多 40 字、內容最多 120 字、聯絡方式最多 60 字；文字會顯示在圖片右邊，不需要把文字做進圖片。')}<br>
+            ${tA('specImage', '圖片：橫向 2:1，建議 1200 × 600 像素（最少 800 × 400），JPG 或 PNG，上載後會自動壓縮至闊 1200 像素。')}<br>
+            ${tA('specImageShow', '顯示大小：電腦版排行榜約 400 × 200 像素，教材中心及溫習室大廳約 360 × 180 像素；手機版會以全闊顯示在文字上方。重要內容請放在圖片中間，圖片上的文字要夠大。')}<br>
+            ${tA('specText', '文字：標題最多 40 字、內容最多 120 字、聯絡方式最多 60 字；文字會顯示在圖片右邊（手機在下方），不需要把聯絡資料做進圖片。')}<br>
             ${tA('specRule', '不可使用誇大或保證成績的字眼，不可包含不當內容；每個廣告都會標明「廣告」。')}
           </div>
-          <div style="font-size:13px;">${tA('fImage', '圖片（可選，建議正方形）')}
+          <div style="font-size:13px;">${tA('fImage', '圖片（可選，建議橫向 2:1）')}
             <div style="display:flex; align-items:center; gap:10px; margin-top:6px;">
-              ${img ? `<img src="${img}" style="width:64px; height:64px; object-fit:cover; border-radius:8px;">` : ''}
+              ${img ? `<img src="${img}" style="width:200px; aspect-ratio:2 / 1; height:auto; object-fit:cover; border-radius:8px;">` : ''}
               <input type="file" accept="image/*" onchange="window.adminUploadTutorAdImage(this)">
               ${img ? `<button type="button" class="btn btn-outline" style="padding:3px 10px; font-size:12px;" onclick="window.adminRemoveTutorAdImage()">${tA('removeImage', '移除圖片')}</button>` : ''}
             </div>
@@ -3873,7 +3873,7 @@
       if (!file || !file.type.startsWith('image/')) { window.showToast(window.t('admin.s110', '請選擇圖片檔案'), ''); return; }
       try {
         window.showToast(tA('uploading', '上載中…'), '');
-        const { blob, mimeType } = await compressImageFileToBlob(file, 400, 0.85);
+        const { blob, mimeType } = await compressImageFileToBlob(file, 1200, 0.85);
         const ext = mimeType === 'image/webp' ? 'webp' : (mimeType === 'image/png' ? 'png' : 'jpg');
         const fileRef = window.storageApi.ref(window.storage, `tutor_ads/ad_${Date.now()}.${ext}`);
         await window.storageApi.uploadBytes(fileRef, blob, { contentType: mimeType });
