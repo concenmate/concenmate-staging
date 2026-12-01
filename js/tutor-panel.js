@@ -596,6 +596,17 @@ window.applyRoleBasedSidebar = function() {
   const TAD_PL = { leaderboard: ['tutorAd.stPlLeaderboard', '溫習排行榜'], tutorDirectory: ['tutorAd.stPlTutorDirectory', '教材中心'], roomLobby: ['tutorAd.stPlRoomLobby', '溫習室大廳'], roomBanner: ['tutorAd.stPlRoomBanner', '溫習室內橫額'], streamBanner: ['tutorAd.stPlStreamBanner', 'Study with me 橫額'] };
   const TAD_AGE = { le14: ['tutorAd.stAgeLe14', '14 歲或以下'], '15to17': ['tutorAd.stAge15to17', '15–17 歲'], ge18: ['tutorAd.stAgeGe18', '18 歲或以上'] };
   let tadStatsOpen = null;
+  // v1.264.0：廣告管理頁分頁（ads 我的廣告／reqs 申請記錄／apply 申請廣告）
+  let tadTab = 'ads';
+  window.setTutorAdsTab = function(tab) {
+    tadTab = tab;
+    ['ads', 'reqs', 'apply'].forEach((k) => {
+      const b = document.getElementById('tad-tabbtn-' + k);
+      const pane = document.getElementById('tad-pane-' + k);
+      if (b) b.classList.toggle('active', k === tab);
+      if (pane) pane.style.display = k === tab ? '' : 'none';
+    });
+  };
   function tadSum(days, field, metric) {
     const out = {};
     days.forEach((d) => { const m = d[field] || {}; Object.keys(m).forEach((k) => { out[k] = (out[k] || 0) + Number((m[k] || {})[metric] || 0); }); });
@@ -695,8 +706,7 @@ window.applyRoleBasedSidebar = function() {
     const liveN = myAds.filter((a) => adCat(a) === 'live').length;
     const pendingN = reqs.filter((r) => r.status === 'pending').length;
     const kpi = (n, l) => `<div class="tm-stat" style="flex:1; min-width:110px; background:#fff; border:1px solid var(--brand-200);"><div class="tm-stat-num">${n}</div><div class="tm-stat-label">${l}</div></div>`;
-    const sec = (title, body, extra) => `<div class="card"><div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;"><div style="font-size:16px; font-weight:800; color:var(--brand-800);">${title}</div>${extra || ''}</div>${body}</div>`;
-    const adsHtml = myAds.length ? myAds.map((a) => {
+        const adsHtml = myAds.length ? myAds.map((a) => {
       const v = Number(a.views || 0), c = Number(a.clicks || 0), cat = adCat(a);
       const img = /^https:\/\//i.test(a.imageUrl || '') ? a.imageUrl : '';
       return `<div style="border:1px solid var(--brand-200); border-radius:12px; padding:12px; background:#FBFCFE;">
@@ -713,7 +723,7 @@ window.applyRoleBasedSidebar = function() {
         </div>
         <div id="tad-stats-${a.id}" style="display:none;"></div>
       </div>`;
-    }).join('') : `<p style="font-size:13px; color:#8A93A6;">${window.t('tutorAd.noAds', '你暫時未有刊登中的廣告。提交申請並獲批准後，廣告及成效數據會在這裏顯示。')}</p>`;
+    }).join('') : `<p style="font-size:13px; color:#8A93A6;">${window.t('tutorAd.noAds', '你暫時未有刊登中的廣告。提交申請並獲批准後，廣告及成效數據會在這裏顯示。')}</p><div><button type="button" class="btn btn-primary" style="font-size:13px;" onclick="window.setTutorAdsTab('apply')">${window.t('tutorAd.tabApply', '申請廣告')}</button></div>`;
     const statusText = (r) => r.status === 'approved' ? window.t('tutorAd.statusApproved', '已批准') : (r.status === 'rejected' ? window.t('tutorAd.statusRejected', '未獲批准') : window.t('tutorAd.statusPending', '審批中'));
     const statusColor = (r) => r.status === 'approved' ? catColor.live : (r.status === 'rejected' ? catColor.off : catColor.scheduled);
     const reqsHtml = reqs.length ? `<div style="display:flex; flex-direction:column; gap:8px;">${reqs.map((r) => `
@@ -738,14 +748,19 @@ window.applyRoleBasedSidebar = function() {
         <p class="tp-hint" style="margin:0;">${window.t('tutorAd.imageHint', '廣告圖片（橫向 2:1，建議 1200 × 600 像素）請於我們聯絡你時提供。')}</p>
         <div><button class="btn btn-primary" type="button" id="tad-submit" onclick="window.submitTutorAdRequest()">${window.t('tutorAd.submit', '提交廣告申請')}</button></div>
       </div>`;
+    const tabBtn = (k, label, n) => `<button type="button" class="room-subject-tab-btn${tadTab === k ? ' active' : ''}" id="tad-tabbtn-${k}" onclick="window.setTutorAdsTab('${k}')" style="flex:1; text-align:center;">${label}${n ? `<span style="margin-left:6px; font-size:11px; font-weight:bold; padding:0 7px; border-radius:999px; background:#E0A52B; color:#fff;">${n}</span>` : ''}</button>`;
+    const pane = (k, title, body) => `<div id="tad-pane-${k}" class="card" style="${tadTab === k ? '' : 'display:none;'}"><div style="font-size:16px; font-weight:800; color:var(--brand-800); margin-bottom:10px;">${title}</div>${body}</div>`;
     panel.innerHTML = `
       ${window.tutorAdsEnabled !== true ? `<div class="card" style="background:#FFF7E6; color:#8a6d1f; font-size:13px;">${window.t('tutorAd.adminPreview', '（管理員預覽，未對導師開放）')}</div>` : ''}
       <div class="card" style="background:transparent; box-shadow:none; padding:0;"><div class="tm-stats" style="display:flex; gap:10px; flex-wrap:wrap;">
         ${kpi(liveN, window.t('tutorAd.adLive', '刊登中'))}${kpi(pendingN, window.t('tutorAd.statusPending', '審批中'))}${kpi(totViews, window.t('tutorAd.views', '曝光次數'))}${kpi(totClicks, window.t('tutorAd.clicks', '點擊次數'))}
       </div></div>
-      ${sec(window.t('tutorAd.myAdsTitle', '我的廣告'), `<div style="display:flex; flex-direction:column; gap:10px;">${adsHtml}</div>`)}
-      ${sec(window.t('tutorAd.reqsTitle', '申請記錄'), reqsHtml)}
-      ${sec(window.t('tutorAd.title', '申請地區補習廣告'), formHtml)}`;
+      <div style="display:flex; gap:6px; margin:4px 0 12px;">
+        ${tabBtn('ads', window.t('tutorAd.myAdsTitle', '我的廣告'), 0)}${tabBtn('reqs', window.t('tutorAd.reqsTitle', '申請記錄'), pendingN)}${tabBtn('apply', window.t('tutorAd.tabApply', '申請廣告'), 0)}
+      </div>
+      ${pane('ads', window.t('tutorAd.myAdsTitle', '我的廣告'), `<div style="display:flex; flex-direction:column; gap:10px;">${adsHtml}</div>`)}
+      ${pane('reqs', window.t('tutorAd.reqsTitle', '申請記錄'), reqsHtml)}
+      ${pane('apply', window.t('tutorAd.title', '申請地區補習廣告'), formHtml)}`;
     if (!pendingN) {
       // 預設帶入導師檔案的電話及任教區域
       try {
@@ -784,6 +799,7 @@ window.applyRoleBasedSidebar = function() {
         createdAt: Date.now(),
       });
       window.showToast(window.t('tutorAd.submitted', '已提交廣告申請，我們會盡快聯絡你'), '');
+      tadTab = 'reqs';
       window.renderTutorAdRequestSection();
     } catch (err) {
       window.showToast(window.friendlyErrorText ? window.friendlyErrorText(err) : (err.message || err), '❌');

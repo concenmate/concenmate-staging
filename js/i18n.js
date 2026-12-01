@@ -2043,6 +2043,7 @@
     'tutorAd.reqsTitle': { 'zh-Hant': '申請記錄', 'en': 'Applications', 'yue': '申請記錄' },
     'tutorAd.statsPrivacy': { 'zh-Hant': '觀看人數：同一部裝置每日只計一次。為保障學生私隱，少於 5 人的類別會合併為「其他」，只顯示百分比。', 'en': 'Viewers: each device counts once per day. To protect students\' privacy, groups with fewer than 5 people are merged into "Others", and only percentages are shown.', 'yue': '觀看人數：同一部裝置每日只計一次。為保障學生私隱，少過 5 人嘅類別會合併做「其他」，只顯示百分比。' },
     'tutorAd.viewStats': { 'zh-Hant': '查看詳細數據', 'en': 'View detailed stats', 'yue': '睇詳細數據' },
+    'tutorAd.tabApply': { 'zh-Hant': '申請廣告', 'en': 'Apply for an ad', 'yue': '申請廣告' },
     'tutorAd.intro': { 'zh-Hant': '廣告會顯示在所選地區的溫習排行榜、教材中心、溫習室大廳、溫習室內及 Study with me 橫額，並標明「廣告」。提交後我們會聯絡你確認刊登日期及費用。', 'en': 'Your ad appears on the study leaderboard, in the materials centre, in the study room lobby, and as a banner inside study rooms and Study with me, for the districts you choose, marked "Ad". After you submit, we will contact you to confirm dates and fees.', 'yue': '廣告會喺所揀地區嘅溫習排行榜、教材中心、溫習室大廳、溫習室內同 Study with me 橫額顯示，並標明「廣告」。提交之後我哋會聯絡你確認刊登日期同費用。' },
     'tutorAd.withdraw': { 'zh-Hant': '撤回申請', 'en': 'Withdraw', 'yue': '撤回申請' },
     'tutorAd.onePending': { 'zh-Hant': '你已有一個審批中的申請，處理後才可以再提交。', 'en': 'You already have a pending application. You can submit another once it has been processed.', 'yue': '你已經有一個審批緊嘅申請，處理完先可以再提交。' },
