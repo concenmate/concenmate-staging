@@ -886,7 +886,7 @@
     'push.testSentToast': { 'zh-Hant': '已發送測試通知。請先返回手機主畫面，數秒後應會收到。', 'en': 'Test notification sent. Go to your home screen; it should arrive in a few seconds.', 'yue': '已經發送測試通知。請返去手機主畫面，等幾秒應該會收到。' },
     'profile.changeAvatar': { 'zh-Hant': '更換頭像', 'en': 'Change Avatar', 'yue': '換頭像' },
     'profile.avatarHint': { 'zh-Hant': '上傳後會經系統自動檢測，如相片含有不當內容將會被拒絕。', 'en': 'Uploaded photos are automatically checked by the system — photos with inappropriate content will be rejected.', 'yue': '上傳咗之後系統會自動檢查，如果張相有唔妥當內容會俾拒絕' },
-    'profile.usernameLabel': { 'zh-Hant': '會員帳號名稱 (Username)', 'en': 'Username', 'yue': '會員帳號名稱 (Username)' },
+    'profile.usernameLabel': { 'zh-Hant': '暱稱（顯示名稱）', 'en': 'Nickname (display name)', 'yue': '暱稱（顯示名稱）' },
     'profile.usernamePlaceholder': { 'zh-Hant': '例如：Alex Wong', 'en': 'e.g. Alex Wong', 'yue': '例如：Alex Wong' },
     'profile.contactEmailLabel': { 'zh-Hant': '聯絡電郵 (用於驗證身份 / 日後接收通知)', 'en': 'Contact Email (used for identity verification / future notifications)', 'yue': '聯絡電郵（用嚟驗證身份／日後收通知）' },
     'profile.contactEmailPlaceholder': { 'zh-Hant': '例如：abc@gmail.com', 'en': 'e.g. abc@gmail.com', 'yue': '例如：abc@gmail.com' },
