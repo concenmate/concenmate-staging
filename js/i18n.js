@@ -2090,6 +2090,7 @@
     'reg.submitSecondary': { 'zh-Hant': '下一步：驗證學校電郵', 'en': 'Next: verify school email', 'yue': '下一步：驗證學校電郵' },
     'reg.passwordTooShort': { 'zh-Hant': '密碼最少要有 6 位', 'en': 'Your password must be at least 6 characters', 'yue': '密碼最少要有 6 位' },
     'reg.chooseIdentity': { 'zh-Hant': '請先選擇你的身份', 'en': 'Please choose who you are first', 'yue': '請先揀你嘅身份' },
+    'reg.nicknameReserved': { 'zh-Hant': '暱稱不可以包含「管理員」、「官方」、「客服」、「系統」、「admin」或「ConcenMate」等字眼', 'en': 'Nicknames cannot contain words such as "管理員", "官方", "客服", "系統", "admin" or "ConcenMate"', 'yue': '暱稱唔可以包含「管理員」、「官方」、「客服」、「系統」、「admin」或者「ConcenMate」呢類字眼' },
     'reg.needNickname': { 'zh-Hant': '請填寫暱稱', 'en': 'Please enter a nickname', 'yue': '請填暱稱' },
     'reg.needAgree': { 'zh-Hant': '請先閱讀並同意服務條款及私隱政策', 'en': 'Please read and agree to the Terms of Service and Privacy Policy', 'yue': '請先睇咗同同意服務條款同私隱政策' },
     'reg.secondaryTooOld': { 'zh-Hant': '根據出生年月，不可以選擇中學生，請返回上一步改選其他身份', 'en': 'Based on your date of birth, you can\'t choose secondary student. Please go back and choose another option.', 'yue': '按你嘅出生年月，唔可以揀中學生，請返上一步揀其他身份' },
